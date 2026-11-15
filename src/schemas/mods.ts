@@ -11,7 +11,10 @@ export const ModResponseSchema = z.object({
   lastUpdated: z.string().nullish(),
   fromSteamWorkshop: z.boolean().nullish(),
   image: z.string().nullish(),
-  dependencies: z.array(z.tuple([z.boolean(), z.string()])),
+  dependencies: z.array(z.tuple([
+    z.boolean(),
+    z.string(),
+  ])).nullable(),
 })
 
 export const ModRequestSchema = z.object({
