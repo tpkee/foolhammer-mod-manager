@@ -104,7 +104,7 @@ impl SteamConfig {
     /// Ensure the Steam client is running, starting it if necessary. This is a
     /// prerequisite for any steamworks call. A no-op when Steam is already up.
     pub fn run_steam(&self) -> Result<(), ErrorCode> {
-        let sys = sysinfo::System::new_all();
+        let sys = sysinfo::System::new_all().unwrap();
         if sys.processes_by_name("steam".as_ref()).count() > 0 {
             log::trace!("Steam already running");
             return Ok(());
@@ -127,7 +127,10 @@ impl SteamConfig {
         })?;
 
         let steam_exe = resolve_existing_path!(&steam_path, "steam.exe").ok_or_else(|| {
-            log::error!("Cannot launch Steam: steam.exe not found under {}", steam_path.display());
+            log::error!(
+                "Cannot launch Steam: steam.exe not found under {}",
+                steam_path.display()
+            );
             ErrorCode::NotFound
         })?;
 

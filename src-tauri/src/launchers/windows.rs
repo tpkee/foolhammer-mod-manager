@@ -86,7 +86,7 @@ impl super::GameManager for WindowsLauncher {
             return Err("No running game found".into());
         }
 
-        let sys = sysinfo::System::new_all();
+        let sys = sysinfo::System::new_all()?;
 
         let exe_name = self.running_exe.as_ref().unwrap();
         let count = sys.processes_by_name(exe_name.as_ref()).count();
