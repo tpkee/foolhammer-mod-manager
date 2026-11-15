@@ -55,7 +55,9 @@ const contentHeight = ref(0)
 const isOpen = ref(false)
 
 const contentStyles = computed(() => ({
-  maxHeight: isOpen.value ? `${contentHeight.value}px` : '0px',
+  maxHeight: isOpen.value
+    ? `${contentHeight.value}px`
+    : '0px',
   opacity: isOpen.value ? '1' : '0',
 }))
 

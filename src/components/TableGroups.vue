@@ -35,7 +35,12 @@ const props = defineProps<{
 const columns: AppTableColumn[] = [
   { key: 'name', label: 'Name', span: 7 },
   { key: 'mods', label: 'Mods', span: 4 },
-  { key: 'actions', label: '', span: 1, cellClass: 'justify-self-end' },
+  {
+    key: 'actions',
+    label: '',
+    span: 1,
+    cellClass: 'justify-self-end',
+  },
 ]
 
 const search = ref('')

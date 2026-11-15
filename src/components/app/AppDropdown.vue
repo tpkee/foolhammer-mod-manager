@@ -39,7 +39,9 @@ const { floatingStyles, updatePosition } = useFloatingPosition(triggerRef, dropd
 
 // Functions
 function toggle() {
-  isOpen.value ? close() : open()
+  isOpen.value
+    ? close()
+    : open()
 }
 
 function open() {
@@ -52,7 +54,9 @@ function close() {
 }
 
 // Close on click outside
-onClickOutside(dropdownRef, () => close(), { ignore: [triggerRef] })
+onClickOutside(dropdownRef, () => close(), {
+  ignore: [triggerRef],
+})
 
 // Close on escape
 useEventListener('keydown', (e: KeyboardEvent) => {

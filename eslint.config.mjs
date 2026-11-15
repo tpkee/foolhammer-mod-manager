@@ -25,9 +25,12 @@ export default withNuxt(
   {
     rules: {
       'no-console': 'off',
-      'vue/block-order': ['error', {
-        order: ['template', 'script', 'style'],
-      }],
+      'vue/block-order': [
+        'error',
+        {
+          order: ['template', 'script', 'style'],
+        },
+      ],
       'pnpm/yaml-enforce-settings': 'off',
     },
   },

@@ -86,8 +86,12 @@ function collectDuplicateOrderErrors(list: ModResponseDto[], push: PushError) {
 function resolveDependencyName(depName: string, enabledIndex: Map<string, boolean>): string | undefined {
   if (enabledIndex.has(depName))
     return depName
-  const stripped = depName.endsWith('.pack') ? depName.slice(0, -5) : undefined
-  return stripped && enabledIndex.has(stripped) ? stripped : undefined
+  const stripped = depName.endsWith('.pack')
+    ? depName.slice(0, -5)
+    : undefined
+  return stripped && enabledIndex.has(stripped)
+    ? stripped
+    : undefined
 }
 
 function collectDependencyErrors(
@@ -104,7 +108,9 @@ function collectDependencyErrors(
 
     for (const [loadBefore, depName] of mod.dependencies as [boolean, string][]) {
       const match = resolveDependencyName(depName, enabledIndex)
-      const depEnabled = match ? (enabledIndex.get(match) ?? false) : false
+      const depEnabled = match
+        ? (enabledIndex.get(match) ?? false)
+        : false
 
       if (!match || !depEnabled) {
         push(mod.name, { type: 'missing_dependency', message: `Missing or disabled dependency: '${depName}'` })

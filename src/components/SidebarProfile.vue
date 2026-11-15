@@ -19,7 +19,9 @@ const props = defineProps<{
 const router = useRouter()
 
 const getTooltip = computed(() => {
-  return props.currentProfile ? `Current profile: ${props.currentProfile.name}` : 'No profile'
+  return props.currentProfile
+    ? `Current profile: ${props.currentProfile.name}`
+    : 'No profile'
 })
 
 function navigateToProfiles() {

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src-tauri/icons/Square150x150Logo.png"   />
+  <img src="src-tauri/icons/Square150x150Logo.png" alt=""   />
 </p>
 
 # Foolhammer Mod Manager
@@ -8,15 +8,21 @@ A straightforward mod manager for Total War games.
 
 ## Table of Contents
 
-- [Features](#features)
-- [Planned Features](#planned-features)
-- [Supported Games](#supported-games)
-- [Installation](#installation)
-- [Prerequisites](#prerequisites)
-- [Contributing](#getting-started)
-- [License](#license)
-- [Acknowledgments](#acknowledgments)
-- [Issues](#issues)
+- [Foolhammer Mod Manager](#foolhammer-mod-manager)
+  - [Table of Contents](#table-of-contents)
+  - [Features](#features)
+  - [Planned Features](#planned-features)
+  - [Supported Games](#supported-games)
+  - [Installation](#installation)
+    - [Installation](#installation-1)
+  - [Prerequisites](#prerequisites)
+  - [Getting Started](#getting-started)
+    - [Installation](#installation-2)
+    - [Development](#development)
+  - [Contributing](#contributing)
+  - [License](#license)
+  - [Acknowledgments](#acknowledgments)
+  - [Issues](#issues)
 
 ## Features
 

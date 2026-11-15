@@ -61,13 +61,17 @@ export function useHistory<T extends object>(source: Ref<T>): EditHistoryControl
 
   function commit() {
     initialSnapshot = cloneValue(source.value)
-    snapshots.value = [cloneValue(source.value)]
+    snapshots.value = [
+      cloneValue(source.value),
+    ]
     index.value = 0
   }
 
   function cancel() {
     applySnapshot(initialSnapshot)
-    snapshots.value = [cloneValue(initialSnapshot)]
+    snapshots.value = [
+      cloneValue(initialSnapshot),
+    ]
     index.value = 0
   }
 
@@ -78,7 +82,9 @@ export function useHistory<T extends object>(source: Ref<T>): EditHistoryControl
         return
 
       if (snapshots.value.length === 0) {
-        snapshots.value = [cloneValue(value)]
+        snapshots.value = [
+          cloneValue(value),
+        ]
         index.value = 0
         return
       }
@@ -139,7 +145,7 @@ function recursiveDeepEqual(a: unknown, b: unknown): boolean {
     return false
 
   for (const key of aKeys) {
-    if (!Object.prototype.hasOwnProperty.call(b, key))
+    if (!Object.hasOwn(b, key))
       return false
 
     const aValue = (a as Record<string, unknown>)[key]

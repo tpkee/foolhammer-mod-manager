@@ -47,7 +47,7 @@ export default defineNuxtConfig({
     storesDirs: ['~/src/stores/**'],
   },
   ssr: false,
-  css: ['./src/assets/css/main.css'],
+  css: ['~/assets/css/main.css'],
   vite: {
     // Better support for Tauri CLI output
     clearScreen: false,
@@ -77,7 +77,9 @@ export default defineNuxtConfig({
   },
   i18n: {
     defaultLocale: 'en',
-    locales: [{ code: 'en', name: 'English', file: 'en.json' }],
+    locales: [
+      { code: 'en', name: 'English', file: 'en.json' },
+    ],
   },
   // Avoids error [unhandledRejection] EMFILE: too many open files, watch
   ignore: ['**/src-tauri/**'],

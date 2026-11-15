@@ -44,7 +44,12 @@ const columns: AppTableColumn[] = [
   { key: 'name', label: 'Name', span: 3 },
   { key: 'activeMods', label: 'Active Mods', span: 3 },
   { key: 'groups', label: 'Groups', span: 2 },
-  { key: 'actions', label: '', span: 1, cellClass: 'justify-self-end' },
+  {
+    key: 'actions',
+    label: '',
+    span: 1,
+    cellClass: 'justify-self-end',
+  },
 ]
 
 // Reactive state

@@ -120,7 +120,9 @@ async function handleSubmit() {
       payload: {
         gameId: props.gameId,
         name: form.value.name,
-        default: gameStore.getProfiles.length === 0 ? true : form.value.default,
+        default: gameStore.getProfiles.length === 0
+          ? true
+          : form.value.default,
         manualMode: false,
         mods: Array.from(listMods.value, (name: string, index: number) => ({
           name,

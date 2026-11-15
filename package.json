@@ -5,37 +5,38 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "lint:web": "eslint . --fix"
+    "lint:web": "eslint . --fix",
+    "typecheck": "nuxt typecheck"
   },
   "dependencies": {
     "@nuxt/a11y": "1.0.0-alpha.1",
-    "@nuxt/eslint": "1.15.2",
-    "@nuxt/hints": "1.1.1",
-    "@nuxtjs/i18n": "10.3.0",
-    "@pinia/nuxt": "0.11.3",
-    "@tailwindcss/vite": "^4.3.0",
-    "@tauri-apps/api": "^2.11.0",
-    "@tauri-apps/plugin-dialog": "2.7.1",
-    "@tauri-apps/plugin-log": "~2.8.0",
+    "@nuxt/eslint": "1.17.0",
+    "@nuxt/hints": "1.1.5",
+    "@nuxtjs/i18n": "10.6.0",
+    "@pinia/nuxt": "1.0.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/plugin-dialog": "2.8.4",
+    "@tauri-apps/plugin-log": "~2.10.2",
     "@types/sortablejs": "^1.15.9",
-    "@vueuse/nuxt": "14.3.0",
-    "nuxt": "^4.4.5",
+    "@vueuse/nuxt": "15.0.0",
+    "nuxt": "^4.6.4",
     "sortablejs": "^1.15.7",
-    "tailwindcss": "^4.3.0",
-    "vue": "^3.5.34",
-    "vue-router": "5.0.7",
-    "zod": "^4.4.3"
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.45",
+    "vue-router": "5.5.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@antfu/eslint-config": "9.0.0",
-    "@iconify/json": "^2.2.473",
-    "@tauri-apps/cli": "^2.11.1",
-    "eslint": "10.4.0",
+    "@antfu/eslint-config": "10.0.0",
+    "@iconify/json": "^2.2.557",
+    "@tauri-apps/cli": "^2.12.4",
+    "eslint": "10.15.0",
     "eslint-plugin-format": "2.0.1",
-    "eslint-plugin-vuejs-accessibility": "^2.5.0",
+    "eslint-plugin-vuejs-accessibility": "^2.6.3",
     "typescript": "6.0.3",
-    "unplugin-icons": "^23.0.1",
+    "unplugin-icons": "^24.0.0",
     "unplugin-vue-components": "32.0.0",
-    "vue-tsc": "^3.2.9"
+    "vue-tsc": "^3.3.14"
   }
 }

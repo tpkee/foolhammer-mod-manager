@@ -79,7 +79,11 @@ async function handleSubmit() {
   isLoading.value = true
   try {
     await useTauriInvoke('create_group', {
-      payload: { gameId: props.gameId, name: name.value.trim(), mods: [] },
+      payload: {
+        gameId: props.gameId,
+        name: name.value.trim(),
+        mods: [],
+      },
     })
     await gameStore.fetchGame()
     emit('created')

@@ -62,7 +62,9 @@ export const useGameStore = defineStore('gameStore', () => {
         gameId: selectedGame.value,
       })
       console.log('Fetched game data:', raw)
-      const game = raw ? GameResponseSchema.parse(raw) : null
+      const game = raw
+        ? GameResponseSchema.parse(raw)
+        : null
       setGame(game)
       fetchStatus.value = 'success'
       return game

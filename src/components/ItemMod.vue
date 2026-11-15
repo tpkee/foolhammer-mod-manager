@@ -158,11 +158,21 @@ const getLastUpdate = computed(() => {
   return new Date(props.lastUpdated).toLocaleDateString()
 })
 
-const getImage = computed(() => props.image ? convertFileSrc(props.image) : null)
+const getImage = computed(() => props.image
+  ? convertFileSrc(props.image)
+  : null)
 
 const getOptions = computed(() => [
-  { icon: IconMiEdit, label: 'Rename', callback: () => emit('rename') },
-  ...(props.customName ? [{ icon: IconMiClose, label: 'Clear name', callback: clearCustomName }] : []),
+  {
+    icon: IconMiEdit,
+    label: 'Rename',
+    callback: () => emit('rename'),
+  },
+  ...(props.customName
+    ? [
+        { icon: IconMiClose, label: 'Clear name', callback: clearCustomName },
+      ]
+    : []),
   { icon: IconMiDelete, label: 'Delete from profile', callback: deleteFromProfile },
 ])
 

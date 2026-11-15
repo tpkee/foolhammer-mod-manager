@@ -183,7 +183,12 @@ const refContainerList = useTemplateRef('containerList')
 
 // Non-reactive state
 const sortOptions = [
-  { value: '', label: 'Sort by', disabled: true, selected: true },
+  {
+    value: '',
+    label: 'Sort by',
+    disabled: true,
+    selected: true,
+  },
   { value: 'order', label: 'Order' },
   { value: 'name', label: 'Name' },
   { value: 'pack', label: 'Pack' },
@@ -208,27 +213,42 @@ const hasEdits = computed(() => snapshots.value.length > 1)
 const allModsEnabled = computed(() => localList.value.every(mod => mod.enabled))
 const isDragEnabled = computed(() => !!(props.profile?.manualMode) && filters.value.sortBy === 'order')
 const columns = computed<AppTableColumn[]>(() => [
-  { key: 'order', label: 'Order', span: isDragEnabled.value ? 2 : 1, headerClass: isDragEnabled.value ? 'ml-9' : '' },
+  {
+    key: 'order',
+    label: 'Order',
+    span: isDragEnabled.value ? 2 : 1,
+    headerClass: isDragEnabled.value ? 'ml-9' : '',
+  },
   { key: 'enabled', label: 'Enabled?', span: 1 },
-  { key: 'pack', label: invertNames.value ? 'Pack' : 'Name', span: 5 },
+  {
+    key: 'pack',
+    label: invertNames.value ? 'Pack' : 'Name',
+    span: 5,
+  },
   { key: 'lastUpdate', label: 'Last update', span: 3 },
   { key: 'groups', label: 'Groups', span: 1 },
   { key: 'actions', label: '' },
 ])
 const getMissingMods = computed(() => {
-  const profileModNames = new Set(localList.value.flatMap(mod => mod.name ? [mod.name] : []))
+  const profileModNames = new Set(localList.value.flatMap(mod => mod.name
+    ? [mod.name]
+    : []))
   return gameStore.getGameMods.filter(mod => mod.name && !profileModNames.has(mod.name))
 })
 const getList = computed(() => {
   const search = filters.value.search.toLowerCase()
   const { sortBy, sortOrder } = filters.value
-  const dir = sortOrder === 'asc' ? -1 : 1
+  const dir = sortOrder === 'asc'
+    ? -1
+    : 1
 
   return localList.value
     .filter((item) => {
       if (!item.name)
         return false
-      const haystacks = [item.name.toLowerCase()]
+      const haystacks = [
+        item.name.toLowerCase(),
+      ]
       if (item.customName)
         haystacks.push(item.customName.toLowerCase())
       return haystacks.some(h => h.includes(search.replace(SPACE_PATTERN, '_')) || h.includes(search))
@@ -351,7 +371,9 @@ useMultiDrag(refContainerList, {
 
     const moves = event.oldIndicies?.length
       ? event.oldIndicies.map((old, i) => ({ oldIndex: old.index, newIndex: event.newIndicies![i]!.index }))
-      : [{ oldIndex: event.oldIndex!, newIndex: event.newIndex! }]
+      : [
+          { oldIndex: event.oldIndex!, newIndex: event.newIndex! },
+        ]
 
     const movedNames = moves.map(m => orderedNames[m.oldIndex]!)
 

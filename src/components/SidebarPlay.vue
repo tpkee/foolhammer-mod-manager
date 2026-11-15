@@ -5,7 +5,7 @@
     :disabled="variant === 'continue' && !currentSave"
     @click="handleClick"
   >
-    <template v-if="variant === 'continue'" #menu="{ close }">
+    <template v-if="variant === 'continue'">
       <div class="py-1 min-w-44 max-w-72 w-fit overflow-y-scroll max-h-64">
         <div class="px-3 py-1.5 space-y-1.5">
           <p class="text-xs text-gray-400 uppercase tracking-wide">
@@ -85,7 +85,9 @@ const getLabel = computed(() => {
 
 const getTooltip = computed(() => {
   if (props.variant === 'continue' && !gameStatus.value) {
-    return currentSave.value ? `Continue: ${currentSave.value}` : 'Continue'
+    return currentSave.value
+      ? `Continue: ${currentSave.value}`
+      : 'Continue'
   }
   return getLabel.value
 })
@@ -93,8 +95,12 @@ const getTooltip = computed(() => {
 watch(() => props.saves, (arr) => {
   if (Array.isArray(arr) && arr.length > 0) {
     currentSave.value = arr.toSorted((a, b) => {
-      const aTime = a.lastAccessed ? new Date(a.lastAccessed).getTime() : 0
-      const bTime = b.lastAccessed ? new Date(b.lastAccessed).getTime() : 0
+      const aTime = a.lastAccessed
+        ? new Date(a.lastAccessed).getTime()
+        : 0
+      const bTime = b.lastAccessed
+        ? new Date(b.lastAccessed).getTime()
+        : 0
       return bTime - aTime
     })[0]?.name
   }

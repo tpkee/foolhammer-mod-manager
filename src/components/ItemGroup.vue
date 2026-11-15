@@ -61,7 +61,11 @@ const isSavingMods = ref(false)
 const getOptions = computed(() => [
   { icon: IconMiEdit, label: 'Rename', callback: openRenameModal },
   { icon: IconMiLayers, label: 'Manage Mods', callback: openModsModal },
-  { icon: IconMiAdd, label: 'Add to profile', callback: () => addToProfilesModalRef.value?.open() },
+  {
+    icon: IconMiAdd,
+    label: 'Add to profile',
+    callback: () => addToProfilesModalRef.value?.open(),
+  },
   { icon: IconMiDelete, label: 'Delete', callback: deleteGroup },
 ])
 

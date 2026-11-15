@@ -47,6 +47,8 @@
 const gameStore = useGameStore()
 const { t } = useI18n()
 
-const getGameLabel = computed(() => gameStore.selectedGame ? t(`games.${gameStore.selectedGame}`) : 'No game selected')
+const getGameLabel = computed(() => gameStore.selectedGame
+  ? t(`games.${gameStore.selectedGame}`)
+  : 'No game selected')
 const getProfileLabel = computed(() => gameStore.getProfile?.name ?? 'No profile selected')
 </script>
