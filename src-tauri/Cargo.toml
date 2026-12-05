@@ -1,6 +1,6 @@
 [package]
 name = "foolhammer-mod-manager"
-version = "0.1.6"
+version = "0.1.7"
 description = "A mod manager for Total War: Warhammer 3"
 authors = ["tpkee"]
 edition = "2024"
