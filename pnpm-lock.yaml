@@ -194,7 +194,7 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5(vite@8.3.8(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
       '@tauri-apps/api':
-        specifier: ^2.12.4
+        specifier: ~2.12.4
         version: 2.12.4
       '@tauri-apps/plugin-dialog':
         specifier: 2.8.4
@@ -234,7 +234,7 @@ importers:
         specifier: ^2.2.557
         version: 2.2.557
       '@tauri-apps/cli':
-        specifier: ^2.12.4
+        specifier: ~2.12.4
         version: 2.12.4
       eslint:
         specifier: 10.15.0
