@@ -5,7 +5,7 @@
     :disabled="variant === 'continue' && !currentSave"
     @click="handleClick"
   >
-    <template v-if="variant === 'continue'">
+    <template v-if="variant === 'continue'" #menu>
       <div class="py-1 min-w-44 max-w-72 w-fit overflow-y-scroll max-h-64">
         <div class="px-3 py-1.5 space-y-1.5">
           <p class="text-xs text-gray-400 uppercase tracking-wide">
