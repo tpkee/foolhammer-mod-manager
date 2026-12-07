@@ -1,20 +1,22 @@
 <template>
-  <div ref="triggerRef" class="relative inline-block">
-    <slot name="trigger" :toggle="toggle" :is-open="isOpen" />
+  <PopoverRoot v-model:open="isOpen">
+    <PopoverAnchor ref="anchor" class="relative inline-block">
+      <slot name="trigger" :toggle="toggle" :is-open="isOpen" />
+    </PopoverAnchor>
 
-    <Teleport to="body">
-      <transition name="dropdown-fade" mode="out-in">
-        <div
-          v-if="isOpen"
-          ref="dropdownRef"
-          class="fixed z-50 bg-gray-800 rounded shadow-lg border-gray-700 border"
-          :style="floatingStyles"
-        >
-          <slot :close="close" />
-        </div>
-      </transition>
-    </Teleport>
-  </div>
+    <PopoverPortal>
+      <PopoverContent
+        class="z-50 bg-gray-800 rounded shadow-lg border-gray-700 border animate-fade focus:outline-none"
+        :side-offset="offset"
+        align="start"
+        side="bottom"
+        :collision-padding="4"
+        @interact-outside="onInteractOutside"
+      >
+        <slot :close="close" />
+      </PopoverContent>
+    </PopoverPortal>
+  </PopoverRoot>
 </template>
 
 <script lang="ts" setup>
@@ -22,20 +24,14 @@
 const props = withDefaults(defineProps<{
   /** Offset in pixels from the trigger */
   offset?: number
+  disabled?: boolean
 }>(), {
   offset: 8,
 })
 
 // Refs
-const triggerRef = ref<HTMLElement | null>(null)
-const dropdownRef = ref<HTMLElement | null>(null)
+const anchorRef = useTemplateRef<{ $el: HTMLElement }>('anchor')
 const isOpen = ref(false)
-
-// Floating position composable
-const { floatingStyles, updatePosition } = useFloatingPosition(triggerRef, dropdownRef, {
-  offset: props.offset,
-  isVisible: isOpen,
-})
 
 // Functions
 function toggle() {
@@ -45,38 +41,24 @@ function toggle() {
 }
 
 function open() {
+  if (props.disabled) {
+    return
+  }
   isOpen.value = true
-  nextTick(() => updatePosition())
 }
 
 function close() {
   isOpen.value = false
 }
 
-// Close on click outside
-onClickOutside(dropdownRef, () => close(), {
-  ignore: [triggerRef],
-})
-
-// Close on escape
-useEventListener('keydown', (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && isOpen.value) {
-    close()
+// Clicks on the trigger are handled by `toggle`; don't let the outside-dismiss close it first
+function onInteractOutside(event: CustomEvent) {
+  const target = event.detail?.originalEvent?.target as Node | undefined
+  if (target && anchorRef.value?.$el?.contains(target)) {
+    event.preventDefault()
   }
-})
+}
 
 // Expose for parent components
 defineExpose({ open, close, toggle })
 </script>
-
-<style scoped>
-.dropdown-fade-enter-active,
-.dropdown-fade-leave-active {
-  transition: opacity 0.15s ease;
-}
-
-.dropdown-fade-enter-from,
-.dropdown-fade-leave-to {
-  opacity: 0;
-}
-</style>

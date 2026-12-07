@@ -11,3 +11,78 @@ body {
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);
 }
+
+/* Reka UI state animations (Reka waits for animationend before unmounting) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes collapsible-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--reka-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapsible-up {
+  from {
+    height: var(--reka-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@utility animate-fade {
+  animation: fade-in 0.15s ease;
+
+  &[data-state='closed'] {
+    animation: fade-out 0.15s ease;
+  }
+}
+
+@utility animate-pop {
+  animation: pop-in 0.2s ease;
+
+  &[data-state='closed'] {
+    animation: pop-out 0.2s ease;
+  }
+}
+
+@utility animate-collapsible {
+  &[data-state='open'] {
+    animation: collapsible-down 0.2s ease;
+  }
+
+  &[data-state='closed'] {
+    animation: collapsible-up 0.2s ease;
+  }
+}

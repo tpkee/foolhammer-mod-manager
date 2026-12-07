@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <TooltipProvider>
     <NuxtLoadingIndicator color="#8200db" />
     <NuxtRouteAnnouncer />
     <div class="flex">
@@ -16,7 +16,7 @@
         />
       </div>
     </div>
-  </div>
+  </TooltipProvider>
 </template>
 
 <script setup lang="ts">

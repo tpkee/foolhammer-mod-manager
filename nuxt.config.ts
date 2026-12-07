@@ -13,6 +13,7 @@ export default defineNuxtConfig({
     '@nuxtjs/i18n',
     '@pinia/nuxt',
     '@vueuse/nuxt',
+    'reka-ui/nuxt',
   ],
   srcDir: 'src/',
   app: {
