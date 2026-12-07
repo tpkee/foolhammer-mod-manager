@@ -55,39 +55,6 @@ impl Registry {
         quick_xml::de::from_str(xml)
     }
 
-    /// The `(type, data)` of `name` under the key at `path`, if set.
-    pub fn get(&self, path: &[&str], name: &str) -> Option<(Option<String>, String)> {
-        let mut children = &self.children;
-        for segment in path {
-            children = children.iter().find_map(|node| match node {
-                Node::Key(k) if k.name == *segment => Some(&k.children),
-                _ => None,
-            })?;
-        }
-        children.iter().find_map(|node| match node {
-            Node::Value(v) if v.name == name => Some((v.ty.clone(), v.data.clone())),
-            _ => None,
-        })
-    }
-
-    /// Put back a value read with [`Registry::get`], or remove it if it wasn't set.
-    pub fn restore(
-        &mut self,
-        path: &[&str],
-        name: &str,
-        original: Option<(Option<String>, String)>,
-    ) {
-        match original {
-            Some((ty, data)) => self.set(path, name, ty, data),
-            None => {
-                let children = path.iter().fold(&mut self.children, |children, segment| {
-                    &mut child_key(children, segment).children
-                });
-                children.retain(|node| !matches!(node, Node::Value(v) if v.name == name));
-            }
-        }
-    }
-
     pub fn set_integer(&mut self, path: &[&str], name: &str, value: i64) {
         self.set(path, name, Some("integer".into()), value.to_string());
     }
@@ -242,31 +209,7 @@ mod tests {
     #[test]
     fn empty_file_parses_as_empty_registry() {
         let reg = Registry::parse("  \n").unwrap();
-        assert!(reg.get(&DOZE, "ExtraCommandLine").is_none());
-    }
-
-    #[test]
-    fn restore_puts_back_or_removes() {
-        let mut reg = Registry::parse(SAMPLE).unwrap();
-        let before = reg.to_xml().unwrap();
-        let enabled = reg.get(&DOZE, "ExtraCommandLineEnabled");
-        let quit = reg.get(&MONITOR, "QuitIntentional");
-        assert!(quit.is_none());
-
-        reg.set_integer(&DOZE, "ExtraCommandLineEnabled", 1);
-        reg.set_integer(&MONITOR, "QuitIntentional", 1);
-        reg.restore(&DOZE, "ExtraCommandLineEnabled", enabled);
-        reg.restore(&MONITOR, "QuitIntentional", quit);
-
-        let after = reg.to_xml().unwrap();
-        assert!(
-            after.contains(r#"<value name="ExtraCommandLineEnabled" type="integer">0</value>"#)
-        );
-        assert!(!after.contains(r#"<value name="QuitIntentional" type="integer">1</value>"#));
-        assert_eq!(
-            after.matches("<value ").count(),
-            before.matches("<value ").count()
-        );
+        assert!(reg.children.is_empty());
     }
 
     #[test]

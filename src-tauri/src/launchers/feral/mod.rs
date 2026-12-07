@@ -12,6 +12,9 @@
 //! - `SystemMonitor/Config/QuitIntentional = 1` stops Feral from holding the game at
 //!   its "the game quit unexpectedly" prompt after we killed it last time.
 //!
+//! These values are left in place after the game quits, so launching it from Steam
+//! afterwards reuses the last mod list (and save) and skips Feral's launcher.
+//!
 //! The game only resolves `mod` entries against its data folder and Feral's virtual
 //! `mods` folder (`VFS/Local/mods`), so every enabled pack that lives elsewhere (Steam
 //! Workshop, custom folders) is symlinked there first, the same way Feral's own
@@ -72,8 +75,7 @@ pub fn is_native_install(game_id: SupportedGames, game_path: &Path) -> bool {
     })
 }
 
-/// A snapshot of the running processes only (no CPU, memory or disk data), as this is
-/// polled for as long as the game runs.
+/// A snapshot of the running processes only (no CPU, memory or disk data).
 fn processes() -> Result<sysinfo::System, sysinfo::Error> {
     sysinfo::System::new_with_specifics(
         sysinfo::RefreshKind::nothing().with_processes(sysinfo::ProcessRefreshKind::nothing()),
@@ -138,19 +140,14 @@ impl super::GameManager for FeralLauncher {
         let command_line = build_command_line(&load_names, save_path);
         log::info!("Feral extra command line: {}", command_line);
 
-        let prefs_path = data_dir.join(PREFS_FILE);
-        let originals = write_preferences(info, &prefs_path, &command_line)?;
+        write_preferences(info, &data_dir.join(PREFS_FILE), &command_line)?;
 
         if let Err(e) = self.steam_config.run_steam() {
             log::warn!("Couldn't make sure Steam is running: {:?}", e);
         }
 
-        if let Err(e) = spawn(info, game_id, game_path) {
-            restore_preferences(info, &prefs_path, originals);
-            return Err(e);
-        }
+        spawn(info, game_id, game_path)?;
         self.process_name = Some(process_name);
-        restore_preferences_after_exit(info, prefs_path);
         Ok(())
     }
 
@@ -258,58 +255,27 @@ fn is_safe_name(name: &str) -> bool {
     safe
 }
 
-const DOZE: [&str; 4] = ["HKEY_CURRENT_USER", "Software", "MacDoze", "Config"];
+/// Point Feral at our mod list and skip its launcher.
+fn write_preferences(
+    info: &FeralGameInfo,
+    prefs_path: &Path,
+    command_line: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut registry = match std::fs::read_to_string(prefs_path) {
+        Ok(xml) => Registry::parse(&xml)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Registry::default(),
+        Err(e) => return Err(e.into()),
+    };
 
-fn setup_key(info: &FeralGameInfo) -> [&'static str; 5] {
-    [
+    let setup = [
         "HKEY_CURRENT_USER",
         "Software",
         "Feral Interactive",
         info.prefs_game_key,
         "Setup",
-    ]
-}
-
-/// The user's own values of the settings we override, to put back after the game quits.
-type Originals = [Option<(Option<String>, String)>; 3];
-
-fn read_registry(prefs_path: &Path) -> Result<Registry, Box<dyn Error>> {
-    match std::fs::read_to_string(prefs_path) {
-        Ok(xml) => Ok(Registry::parse(&xml)?),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Registry::default()),
-        Err(e) => Err(e.into()),
-    }
-}
-
-fn write_preferences(
-    info: &FeralGameInfo,
-    prefs_path: &Path,
-    command_line: &str,
-) -> Result<Originals, Box<dyn Error>> {
-    let mut registry = read_registry(prefs_path)?;
-
-    let setup = setup_key(info);
-    let doze = DOZE;
+    ];
+    let doze = ["HKEY_CURRENT_USER", "Software", "MacDoze", "Config"];
     let monitor = ["HKEY_CURRENT_USER", "Software", "SystemMonitor", "Config"];
-
-    // If an earlier launch hasn't been restored yet, the prefs hold our own values: keep
-    // the user's originals from back then.
-    let pending_path = pending_path(prefs_path);
-    let originals = match read_pending(&pending_path) {
-        Some(originals) => originals,
-        None => {
-            let originals = [
-                registry.get(&setup, "GameOptionsDialogShouldShow"),
-                registry.get(&doze, "ExtraCommandLineEnabled"),
-                registry.get(&doze, "ExtraCommandLine"),
-            ];
-            if let Some(parent) = prefs_path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(&pending_path, serde_json::to_string(&originals)?)?;
-            originals
-        }
-    };
 
     registry.set_integer(&setup, "GameOptionsDialogShouldShow", 0);
     registry.set_integer(&doze, "ExtraCommandLineEnabled", 1);
@@ -317,96 +283,7 @@ fn write_preferences(
     registry.set_integer(&monitor, "QuitIntentional", 1);
 
     std::fs::write(prefs_path, registry.to_xml()?)?;
-    Ok(originals)
-}
-
-/// Put the launcher dialog and extra command line back the way the user had them, so a
-/// later launch from Steam doesn't reuse our mod list or auto-load the last save.
-/// The game rewrites its preferences when it quits, so this only sticks once it's gone.
-fn restore_preferences(info: &FeralGameInfo, prefs_path: &Path, originals: Originals) {
-    let result = read_registry(prefs_path).and_then(|mut registry| {
-        let [dialog, enabled, command_line] = originals;
-        registry.restore(&setup_key(info), "GameOptionsDialogShouldShow", dialog);
-        registry.restore(&DOZE, "ExtraCommandLineEnabled", enabled);
-        registry.restore(&DOZE, "ExtraCommandLine", command_line);
-        std::fs::write(prefs_path, registry.to_xml()?)?;
-        let pending = pending_path(prefs_path);
-        if pending.exists() {
-            std::fs::remove_file(pending)?;
-        }
-        Ok(())
-    });
-    match result {
-        Ok(()) => log::info!("Restored Feral preferences in {}", prefs_path.display()),
-        Err(e) => log::warn!("Couldn't restore Feral preferences: {:?}", e),
-    }
-}
-
-/// Where the user's originals are kept until they are restored, so they survive the app
-/// quitting while the game runs.
-fn pending_path(prefs_path: &Path) -> PathBuf {
-    prefs_path.with_file_name(format!("{PREFS_FILE}.foolhammer-pending"))
-}
-
-fn read_pending(pending_path: &Path) -> Option<Originals> {
-    let json = std::fs::read_to_string(pending_path).ok()?;
-    serde_json::from_str(&json)
-        .inspect_err(|e| log::warn!("Ignoring unreadable {}: {:?}", pending_path.display(), e))
-        .ok()
-}
-
-/// Put back the preferences changed by the last launch, unless the game is running.
-fn restore_if_pending(info: &FeralGameInfo, prefs_path: &Path) {
-    let Some(originals) = read_pending(&pending_path(prefs_path)) else {
-        return;
-    };
-    if is_running(process_name(info)) {
-        return;
-    }
-    restore_preferences(info, prefs_path, originals);
-}
-
-/// Restore whatever an earlier session left behind (e.g. the app quit while the game
-/// ran). Call on startup.
-pub fn restore_pending_preferences() {
-    for game in crate::defaults::games::SUPPORTED_GAMES.iter() {
-        let (Some(info), Some(data_dir)) = (game.feral.as_ref(), feral_data_dir(game.game_id))
-        else {
-            continue;
-        };
-        restore_if_pending(info, &data_dir.join(PREFS_FILE));
-    }
-}
-
-/// Wait for the game to start and quit, then restore the preferences, so launching it
-/// from Steam afterwards doesn't reuse our mod list.
-///
-/// If the game never shows up, leave the restore to the next launch's watcher or the
-/// next app start: restoring now could undo a newer launch that is about to start.
-fn restore_preferences_after_exit(info: &'static FeralGameInfo, prefs_path: PathBuf) {
-    std::thread::spawn(move || {
-        const POLL: std::time::Duration = std::time::Duration::from_secs(3);
-        const START_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(180);
-
-        let process_name = process_name(info);
-        let started = std::time::Instant::now();
-        while !is_running(process_name) {
-            if started.elapsed() > START_TIMEOUT {
-                log::warn!(
-                    "{} never showed up; not restoring preferences",
-                    process_name
-                );
-                return;
-            }
-            std::thread::sleep(POLL);
-        }
-        while is_running(process_name) {
-            std::thread::sleep(POLL);
-        }
-        // Give the game a moment to finish writing its own preferences.
-        std::thread::sleep(POLL);
-        restore_if_pending(info, &prefs_path);
-    });
+    Ok(())
 }
 
 fn spawn(
