@@ -32,6 +32,15 @@ export default withNuxt(
         },
       ],
       'pnpm/yaml-enforce-settings': 'off',
+      // Reka UI controls (CheckboxRoot, SelectTrigger, ...) are linked to their <Label> via `for`/`id`
+      'vue-a11y/label-has-for': [
+        'error',
+        {
+          required: {
+            some: ['nesting', 'id'],
+          },
+        },
+      ],
     },
   },
 )
