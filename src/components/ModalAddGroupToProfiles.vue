@@ -67,7 +67,7 @@ const emit = defineEmits<{
 const gameStore = useGameStore()
 const modalRef = useTemplateRef('modalRef')
 
-const selectedProfileIds = ref<(string | undefined)[]>([])
+const selectedProfileIds = ref<string[]>([])
 const isLoading = ref(false)
 
 const profiles = computed<ProfileResponseDto[]>(() => gameStore.getProfiles)
