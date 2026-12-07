@@ -5,7 +5,7 @@ use std::{
 };
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-pub(crate) mod feral;
+mod feral;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "windows")]
@@ -48,7 +48,10 @@ pub(crate) async fn create(
 
     #[cfg(target_os = "linux")]
     {
-        if feral::is_native_install(game_id, game_path) {
+        let native = crate::defaults::games::DefaultGameInfo::find_by_id(game_id)
+            .and_then(|g| g.native_port(game_path))
+            .is_some();
+        if native {
             log::info!("Initializing native (Feral) game launcher for {}", game_id);
             Box::new(feral::FeralLauncher::new(steam_config(app_handle)))
         } else {

@@ -2,7 +2,12 @@ use std::path::{Path, PathBuf};
 
 use tauri::Manager;
 
-use crate::{join_path, supported_games::SupportedGames, utils::steam::SteamConfig};
+use crate::{
+    defaults::games::{DefaultGameInfo, FeralGameInfo},
+    join_path,
+    supported_games::SupportedGames,
+    utils::steam::SteamConfig,
+};
 
 pub fn generate_store_path(app: &tauri::AppHandle, relative_path: &str) -> std::path::PathBuf {
     let path = app
@@ -14,7 +19,6 @@ pub fn generate_store_path(app: &tauri::AppHandle, relative_path: &str) -> std::
     path
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn retrieve_saves_absolute_path(
     game_id: SupportedGames,
     relative_path: &str,
@@ -30,24 +34,19 @@ pub fn retrieve_saves_absolute_path(
 
     let data_dir = dirs::data_dir().expect("Failed to get data directory");
 
-    let path = match std::env::consts::OS {
-        "windows" => {
+    let native_port = DefaultGameInfo::find_by_id(game_id).and_then(|g| g.native_port(game_path));
+
+    let path = match (native_port, std::env::consts::OS) {
+        (Some(feral), _) => {
+            let path = feral_saves_path(feral, relative_path);
+            log::info!("Saves path (native Feral port): {:?}", path);
+            path
+        }
+        (None, "windows") => {
             log::info!("Saves path (windows data dir): {}", data_dir.display());
             Some(data_dir)
         }
-        #[cfg(target_os = "macos")]
-        "macos" => {
-            let path = feral_saves_path(game_id, relative_path);
-            log::info!("Saves path (macOS/Feral): {:?}", path);
-            path
-        }
-        #[cfg(target_os = "linux")]
-        _ if crate::launchers::feral::is_native_install(game_id, game_path) => {
-            let path = feral_saves_path(game_id, relative_path);
-            log::info!("Saves path (linux/Feral): {:?}", path);
-            path
-        }
-        _ => {
+        (None, _) => {
             if let Some(steam_path) = steam_config.get_steam_path() {
                 let path = join_path!(
                     &steam_path,
@@ -86,9 +85,8 @@ pub fn retrieve_saves_absolute_path(
 /// Saves folder of a native Feral port. Feral maps `Roaming\The Creative Assembly\<Game>`
 /// onto `SaveData/Steam Saves (<steam id>)/<Game>` (see vfs-config.xml in the app bundle).
 /// With several Steam accounts, the most recently used one wins.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn feral_saves_path(game_id: SupportedGames, relative_path: &str) -> Option<PathBuf> {
-    let save_data = crate::launchers::feral::feral_data_dir(game_id)?.join("SaveData");
+fn feral_saves_path(feral: &FeralGameInfo, relative_path: &str) -> Option<PathBuf> {
+    let save_data = feral.data_dir()?.join("SaveData");
     let steam_saves = std::fs::read_dir(&save_data)
         .ok()?
         .filter_map(|e| e.ok())

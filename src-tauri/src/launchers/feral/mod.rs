@@ -26,7 +26,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::defaults::games::{DefaultGameInfo, FeralGameInfo};
+use crate::defaults::games::{DefaultGameInfo, FeralGameInfo, FeralPlatform};
 use crate::mods::writer::Mod;
 use crate::supported_games::SupportedGames;
 use crate::utils::steam::SteamConfig;
@@ -36,44 +36,6 @@ use prefs::Registry;
 const PREFS_FILE: &str = "Preferences Data";
 #[cfg(not(target_os = "macos"))]
 const PREFS_FILE: &str = "preferences";
-
-#[cfg(target_os = "macos")]
-const VENDOR_DIR: &str = "Feral Interactive";
-#[cfg(not(target_os = "macos"))]
-const VENDOR_DIR: &str = "feral-interactive";
-
-fn feral_info(game_id: SupportedGames) -> Option<&'static FeralGameInfo> {
-    DefaultGameInfo::find_by_id(game_id)?.feral.as_ref()
-}
-
-fn process_name(info: &FeralGameInfo) -> &'static str {
-    if cfg!(target_os = "macos") {
-        info.mac_process_name
-    } else {
-        info.linux_process_name
-    }
-}
-
-/// Feral's per-game data folder (preferences, VFS, saves).
-pub fn feral_data_dir(game_id: SupportedGames) -> Option<PathBuf> {
-    let info = feral_info(game_id)?;
-    // ~/Library/Application Support | ~/.local/share
-    Some(dirs::data_dir()?.join(VENDOR_DIR).join(info.data_dir_name))
-}
-
-/// Whether `game_path` holds a native Feral build (as opposed to the Windows build run
-/// through Proton).
-#[cfg_attr(target_os = "macos", allow(dead_code))]
-pub fn is_native_install(game_id: SupportedGames, game_path: &Path) -> bool {
-    feral_info(game_id).is_some_and(|info| {
-        let marker = if cfg!(target_os = "macos") {
-            info.mac_app_bundle
-        } else {
-            info.linux_launch_script
-        };
-        game_path.join(marker).exists()
-    })
-}
 
 /// A snapshot of the running processes only (no CPU, memory or disk data).
 fn processes() -> Result<sysinfo::System, sysinfo::Error> {
@@ -118,19 +80,21 @@ impl super::GameManager for FeralLauncher {
             mods.len()
         );
 
-        let info = feral_info(game_id).ok_or("Game has no native port")?;
-        let process_name = process_name(info);
+        let info = DefaultGameInfo::find_by_id(game_id)
+            .and_then(|g| g.feral.as_ref())
+            .ok_or("Game has no native port")?;
+        let platform = info.current();
 
         // The game rewrites its preferences when it quits, so editing them while it runs
         // would be pointless (and a second instance would just fail).
-        if is_running(process_name) {
+        if is_running(platform.process_name) {
             return Err("The game is already running".into());
         }
 
-        let data_dir = feral_data_dir(game_id).ok_or("Couldn't resolve the Feral data folder")?;
-        let game_data_dir = DefaultGameInfo::find_by_id(game_id).and_then(|g| {
-            crate::resolve_existing_path!(game_path, g.platform_mods_path(game_path))
-        });
+        let data_dir = info
+            .data_dir()
+            .ok_or("Couldn't resolve the Feral data folder")?;
+        let game_data_dir = crate::resolve_existing_path!(game_path, platform.mods_path);
 
         let load_names = link_mods(
             mods,
@@ -146,8 +110,8 @@ impl super::GameManager for FeralLauncher {
             log::warn!("Couldn't make sure Steam is running: {:?}", e);
         }
 
-        spawn(info, game_id, game_path)?;
-        self.process_name = Some(process_name);
+        spawn(platform, game_id, game_path)?;
+        self.process_name = Some(platform.process_name);
         Ok(())
     }
 
@@ -288,19 +252,20 @@ fn write_preferences(
 }
 
 fn spawn(
-    info: &FeralGameInfo,
+    platform: &FeralPlatform,
     game_id: SupportedGames,
     game_path: &Path,
 ) -> Result<(), Box<dyn Error>> {
+    let target = game_path.join(platform.launch_target);
     let mut command = if cfg!(target_os = "macos") {
         // Go through LaunchServices: exec'ing the binary directly makes it exit right
         // after Steam init.
         let mut c = Command::new("open");
-        c.arg("-a").arg(game_path.join(info.mac_app_bundle));
+        c.arg("-a").arg(target);
         c
     } else {
         let app_id: String = game_id.into();
-        let mut c = Command::new(game_path.join(info.linux_launch_script));
+        let mut c = Command::new(target);
         c.current_dir(game_path)
             .env("SteamAppId", &app_id)
             .env("SteamGameId", &app_id);

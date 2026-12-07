@@ -1,6 +1,6 @@
 use crate::supported_games::SupportedGames;
 use crate::utils::steam::SteamConfig;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
 pub struct DefaultGameInfo {
@@ -21,18 +21,46 @@ pub struct FeralGameInfo {
     pub data_dir_name: &'static str,
     /// Registry-style key under `Software/Feral Interactive/` that holds the `Setup` prefs.
     pub prefs_game_key: &'static str,
-    /// `.app` bundle inside the Steam game folder (macOS).
-    pub mac_app_bundle: &'static str,
-    /// Launch script inside the Steam game folder (native Linux).
-    pub linux_launch_script: &'static str,
-    /// Mods folder relative to the Steam game folder (macOS).
-    pub mac_mods_path: &'static str,
-    /// Mods folder relative to the Steam game folder (native Linux).
-    pub linux_mods_path: &'static str,
-    /// Process name of the running game, used to find/kill it.
-    pub mac_process_name: &'static str,
-    pub linux_process_name: &'static str,
+    pub mac: FeralPlatform,
+    pub linux: FeralPlatform,
 }
+
+#[derive(Debug)]
+pub struct FeralPlatform {
+    /// `.app` bundle (macOS) or launch script (Linux) inside the Steam game folder.
+    pub launch_target: &'static str,
+    /// Mods folder relative to the Steam game folder.
+    pub mods_path: &'static str,
+    /// Process name of the running game, used to find/kill it.
+    pub process_name: &'static str,
+}
+
+#[cfg(target_os = "macos")]
+const FERAL_VENDOR_DIR: &str = "Feral Interactive";
+#[cfg(not(target_os = "macos"))]
+const FERAL_VENDOR_DIR: &str = "feral-interactive";
+
+impl FeralGameInfo {
+    /// The paths for the platform we're running on.
+    pub fn current(&self) -> &FeralPlatform {
+        if cfg!(target_os = "macos") {
+            &self.mac
+        } else {
+            &self.linux
+        }
+    }
+
+    /// Feral's per-game data folder (preferences, VFS, saves).
+    pub fn data_dir(&self) -> Option<PathBuf> {
+        // ~/Library/Application Support | ~/.local/share
+        Some(
+            dirs::data_dir()?
+                .join(FERAL_VENDOR_DIR)
+                .join(self.data_dir_name),
+        )
+    }
+}
+
 impl DefaultGameInfo {
     pub fn get_game_path(&self, steam_config: &SteamConfig) -> Option<PathBuf> {
         let game_id_str: String = self.game_id.into();
@@ -53,21 +81,22 @@ impl DefaultGameInfo {
         Some(path)
     }
 
-    /// Mods folder relative to the game folder for the current platform.
-    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
-    pub fn platform_mods_path(&self, game_path: &std::path::Path) -> &'static str {
-        if let Some(feral) = &self.feral {
-            if cfg!(target_os = "macos") {
-                return feral.mac_mods_path;
-            }
-            // Native Linux port: only if that layout is actually there, otherwise this is
-            // the Windows build under Proton.
-            #[cfg(target_os = "linux")]
-            if crate::launchers::feral::is_native_install(self.game_id, game_path) {
-                return feral.linux_mods_path;
-            }
+    /// The native (Feral) port's info if `game_path` holds one, rather than the Windows
+    /// build (run natively on Windows, or through Proton on Linux).
+    pub fn native_port(&self, game_path: &Path) -> Option<&FeralGameInfo> {
+        if cfg!(target_os = "windows") {
+            return None;
         }
-        self.mods_path
+        // macOS only has the native port; on Linux both builds exist.
+        self.feral.as_ref().filter(|feral| {
+            cfg!(target_os = "macos") || game_path.join(feral.current().launch_target).exists()
+        })
+    }
+
+    /// Mods folder relative to the game folder, for the build installed in `game_path`.
+    pub fn platform_mods_path(&self, game_path: &Path) -> &'static str {
+        self.native_port(game_path)
+            .map_or(self.mods_path, |feral| feral.current().mods_path)
     }
 
     pub fn find_by_id(game_id: SupportedGames) -> Option<&'static DefaultGameInfo> {
@@ -86,11 +115,15 @@ pub const SUPPORTED_GAMES: [DefaultGameInfo; 1] = [DefaultGameInfo {
     feral: Some(FeralGameInfo {
         data_dir_name: "Total War WARHAMMER III",
         prefs_game_key: "Total War WARHAMMER III",
-        mac_app_bundle: "Total War WARHAMMER III.app",
-        linux_launch_script: "TotalWarhammer3.sh",
-        mac_mods_path: "TotalWarhammer3Data/data/",
-        linux_mods_path: "share/data/",
-        mac_process_name: "Total War WARHAMMER III",
-        linux_process_name: "TotalWarhammer3",
+        mac: FeralPlatform {
+            launch_target: "Total War WARHAMMER III.app",
+            mods_path: "TotalWarhammer3Data/data/",
+            process_name: "Total War WARHAMMER III",
+        },
+        linux: FeralPlatform {
+            launch_target: "TotalWarhammer3.sh",
+            mods_path: "share/data/",
+            process_name: "TotalWarhammer3",
+        },
     }),
 }];
