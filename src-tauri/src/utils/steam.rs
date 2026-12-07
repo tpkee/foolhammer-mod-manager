@@ -160,6 +160,22 @@ impl SteamConfig {
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
+    fn spawn_steam(&self) -> Result<(), ErrorCode> {
+        // `-g` keeps Steam in the background; the game window is what the user wants to see.
+        std::process::Command::new("open")
+            .args(["-g", "-a", "Steam"])
+            .spawn()
+            .map_err(|e| {
+                log::error!("Failed to launch Steam: {:?}", e);
+                ErrorCode::InternalError
+            })?;
+
+        std::thread::sleep(std::time::Duration::from_secs(10));
+
+        Ok(())
+    }
+
     pub fn retrieve_wine_pfx_path(&self, game_id: SupportedGames) -> Option<PathBuf> {
         let game_id_str: String = game_id.into();
         log::info!("Resolving wine prefix path for game {}", game_id_str);
