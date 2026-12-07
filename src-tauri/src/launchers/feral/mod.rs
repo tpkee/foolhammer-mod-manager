@@ -143,46 +143,41 @@ impl super::GameManager for FeralLauncher {
 /// Make every enabled pack visible to the game and return the names to load them by,
 /// in load order.
 ///
-/// Packs already in the game's data folder or in `vfs_mods_dir` are used as they are;
-/// everything else gets a symlink in `vfs_mods_dir`. Links made for an earlier launch
-/// that aren't needed any more are removed; links made by anyone else are left alone.
+/// Packs in the game's data folder are loaded from there. Everything else (Workshop)
+/// gets a symlink in `vfs_mods_dir`, after every symlink already there is removed (ours
+/// from earlier launches and Feral's launcher's alike), so disabled mods don't linger.
 fn link_mods(
     mods: &[Mod],
     vfs_mods_dir: &Path,
     game_data_dir: Option<&Path>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
     std::fs::create_dir_all(vfs_mods_dir)?;
+    for entry in std::fs::read_dir(vfs_mods_dir)? {
+        let path = entry?.path();
+        if path.is_symlink() {
+            std::fs::remove_file(&path)?;
+        }
+    }
 
-    let mut seen = std::collections::HashSet::new();
-    let mut our_links = Vec::new();
-    let load_names = mods
-        .iter()
-        .map(|m| {
-            let file_name = format!("{}.pack", m.name);
-            // Feral's VFS is case-insensitive, so two packs that differ only by case would
-            // end up as the same file.
-            if !seen.insert(file_name.to_lowercase()) {
-                return Err(format!(
-                    "Two enabled mods are both called {file_name:?} (ignoring case); disable one of them"
-                )
-                .into());
-            }
-            let parent = m.path.parent();
-            if parent == Some(vfs_mods_dir) || (game_data_dir.is_some() && parent == game_data_dir)
-            {
-                return Ok(file_name);
-            }
-            // Feral lower-cases everything it links into the VFS; do the same so names
-            // resolve identically on case-sensitive file systems.
-            let link_name = file_name.to_lowercase();
-            if link_pack(&m.path, &vfs_mods_dir.join(&link_name))? {
-                our_links.push(link_name.clone());
-            }
-            Ok(link_name)
-        })
-        .collect::<Result<Vec<String>, Box<dyn Error>>>()?;
-
-    replace_our_links(vfs_mods_dir, &our_links)?;
+    let mut load_names = Vec::with_capacity(mods.len());
+    for m in mods {
+        let file_name = format!("{}.pack", m.name);
+        if game_data_dir.is_some() && m.path.parent() == game_data_dir {
+            load_names.push(file_name);
+            continue;
+        }
+        // Feral lower-cases everything it links into the VFS; do the same so names
+        // resolve identically on case-sensitive file systems.
+        let link = vfs_mods_dir.join(file_name.to_lowercase());
+        std::os::unix::fs::symlink(&m.path, &link).map_err(|e| {
+            format!(
+                "Couldn't link {} to {}: {e}",
+                m.path.display(),
+                link.display()
+            )
+        })?;
+        load_names.push(file_name.to_lowercase());
+    }
     Ok(load_names)
 }
 
@@ -282,47 +277,6 @@ fn spawn(
     Ok(())
 }
 
-/// Point `link` at `target`. Returns whether `link` is now our symlink, or `false` if a
-/// real file with that name was already there (the user put it there, so it's used as is).
-fn link_pack(target: &Path, link: &Path) -> std::io::Result<bool> {
-    match std::fs::read_link(link) {
-        Ok(existing) if existing == target => return Ok(true),
-        Ok(_) => std::fs::remove_file(link)?,
-        Err(_) if link.exists() => {
-            log::warn!(
-                "{} exists and isn't a symlink; using it as is",
-                link.display()
-            );
-            return Ok(false);
-        }
-        Err(_) => {}
-    }
-    std::os::unix::fs::symlink(target, link)?;
-    Ok(true)
-}
-
-/// Lists the links in the VFS mods folder that this app made, so disabled mods can be
-/// unlinked without touching the links Feral's own launcher keeps in the same folder.
-const OUR_LINKS_FILE: &str = ".foolhammer-links";
-
-/// Remove the links made for the previous launch that this one doesn't use, so a
-/// disabled mod doesn't stay in the game's mods folder, then record this launch's links.
-fn replace_our_links(dir: &Path, keep: &[String]) -> std::io::Result<()> {
-    let list_path = dir.join(OUR_LINKS_FILE);
-    let previous = std::fs::read_to_string(&list_path).unwrap_or_default();
-    for name in previous
-        .lines()
-        .filter(|name| !keep.iter().any(|k| k == name))
-    {
-        let path = dir.join(name);
-        if path.is_symlink() {
-            log::debug!("Removing stale mod link {}", path.display());
-            let _ = std::fs::remove_file(&path);
-        }
-    }
-    std::fs::write(list_path, keep.join("\n"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,32 +301,35 @@ mod tests {
     }
 
     #[test]
-    fn only_our_stale_links_are_removed() {
-        let dir = std::env::temp_dir().join(format!("feral-links-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let target = dir.join("target.pack");
-        std::fs::write(&target, "").unwrap();
-        let link = |name: &str| std::os::unix::fs::symlink(&target, dir.join(name)).unwrap();
+    fn links_workshop_packs_and_clears_old_links() {
+        let root = std::env::temp_dir().join(format!("feral-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (data, workshop, vfs) = (root.join("data"), root.join("workshop"), root.join("vfs"));
+        for dir in [&data, &workshop, &vfs] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(data.join("Local.pack"), "").unwrap();
+        std::fs::write(workshop.join("Shop.pack"), "").unwrap();
+        std::os::unix::fs::symlink(workshop.join("Shop.pack"), vfs.join("old.pack")).unwrap();
+        std::fs::write(vfs.join("user.pack"), "").unwrap();
 
-        link("ours-kept.pack");
-        link("ours-disabled.pack");
-        link("feral.pack");
-        std::fs::write(
-            dir.join(OUR_LINKS_FILE),
-            "ours-kept.pack\nours-disabled.pack",
+        let m = |name: &str, dir: &Path| Mod {
+            name: name.to_string(),
+            path: dir.join(format!("{name}.pack")),
+            order: 0,
+            from_steam_workshop: false,
+        };
+        let names = link_mods(
+            &[m("Shop", &workshop), m("Local", &data)],
+            &vfs,
+            Some(&data),
         )
         .unwrap();
 
-        replace_our_links(&dir, &["ours-kept.pack".to_string()]).unwrap();
-
-        assert!(dir.join("ours-kept.pack").is_symlink());
-        assert!(!dir.join("ours-disabled.pack").is_symlink());
-        assert!(dir.join("feral.pack").is_symlink());
-        assert_eq!(
-            std::fs::read_to_string(dir.join(OUR_LINKS_FILE)).unwrap(),
-            "ours-kept.pack"
-        );
-        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(names, ["shop.pack", "Local.pack"]);
+        assert!(vfs.join("shop.pack").is_symlink());
+        assert!(!vfs.join("old.pack").exists());
+        assert!(vfs.join("user.pack").is_file());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
