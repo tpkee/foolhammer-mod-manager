@@ -1,8 +1,13 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tauri::Manager;
 
-use crate::{join_path, supported_games::SupportedGames, utils::steam::SteamConfig};
+use crate::{
+    defaults::games::{DefaultGameInfo, FeralGameInfo},
+    join_path,
+    supported_games::SupportedGames,
+    utils::steam::SteamConfig,
+};
 
 pub fn generate_store_path(app: &tauri::AppHandle, relative_path: &str) -> std::path::PathBuf {
     let path = app
@@ -18,6 +23,7 @@ pub fn retrieve_saves_absolute_path(
     game_id: SupportedGames,
     relative_path: &str,
     steam_config: &SteamConfig,
+    game_path: &Path,
 ) -> Option<PathBuf> {
     let game_id_str: String = game_id.into();
     log::info!(
@@ -28,12 +34,19 @@ pub fn retrieve_saves_absolute_path(
 
     let data_dir = dirs::data_dir().expect("Failed to get data directory");
 
-    let path = match std::env::consts::OS {
-        "windows" => {
+    let native_port = DefaultGameInfo::find_by_id(game_id).and_then(|g| g.native_port(game_path));
+
+    let path = match (native_port, std::env::consts::OS) {
+        (Some(feral), _) => {
+            let path = feral_saves_path(feral, relative_path);
+            log::info!("Saves path (native Feral port): {:?}", path);
+            path
+        }
+        (None, "windows") => {
             log::info!("Saves path (windows data dir): {}", data_dir.display());
             Some(data_dir)
         }
-        _ => {
+        (None, _) => {
             if let Some(steam_path) = steam_config.get_steam_path() {
                 let path = join_path!(
                     &steam_path,
@@ -67,4 +80,21 @@ pub fn retrieve_saves_absolute_path(
     }
 
     path
+}
+
+/// Saves folder of a native Feral port. Feral maps `Roaming\The Creative Assembly\<Game>`
+/// onto `SaveData/Steam Saves (<steam id>)/<Game>` (see vfs-config.xml in the app bundle).
+/// With several Steam accounts, the most recently used one wins.
+fn feral_saves_path(feral: &FeralGameInfo, relative_path: &str) -> Option<PathBuf> {
+    let save_data = feral.data_dir()?.join("SaveData");
+    let steam_saves = std::fs::read_dir(&save_data)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_dir() && e.file_name().to_string_lossy().starts_with("Steam Saves"))
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())?
+        .path();
+    let relative = relative_path
+        .trim_matches('/')
+        .trim_start_matches("The Creative Assembly/");
+    Some(steam_saves.join(relative))
 }

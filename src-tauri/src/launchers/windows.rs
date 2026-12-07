@@ -16,10 +16,7 @@ pub(crate) struct WindowsLauncher {
 impl WindowsLauncher {
     pub async fn new(app_handler: &tauri::AppHandle) -> Self {
         let command = Command::new("cmd");
-        let steam_config = SteamConfig::from_app_handle(app_handler).unwrap_or(SteamConfig {
-            steam_path: None,
-            steam_library_path: None,
-        });
+        let steam_config = SteamConfig::from_app_handle(app_handler).unwrap_or_default();
 
         Self {
             command,
@@ -35,6 +32,7 @@ impl super::GameManager for WindowsLauncher {
         game_id: SupportedGames,
         game_path: &Path,
         save_path: Option<&PathBuf>,
+        _mods: &[crate::mods::writer::Mod], // read from used_mods.txt instead
     ) -> Result<(), Box<dyn Error>> {
         let game_id_str: String = game_id.into();
         log::info!(
@@ -100,7 +98,9 @@ impl super::GameManager for WindowsLauncher {
 
         Ok(())
     }
+}
 
+impl WindowsLauncher {
     fn get_command(&mut self) -> &mut Command {
         self.command.args(["/C", "start"])
     }

@@ -2,9 +2,7 @@ use crate::{
     commands::helpers::get_game_response_from_store,
     defaults::games::{DefaultGameInfo, SUPPORTED_GAMES},
     dto::games::{GameRequestDto, GameResponseDto},
-    join_path,
-    launchers::{self, GameManager},
-    mods,
+    join_path, launchers, mods,
     state::AppState,
     stores::games::{GameStore, Profile, Store},
     supported_games::SupportedGames,
@@ -168,18 +166,25 @@ pub async fn start_game<'a>(
         return Err(ErrorCode::InternalError);
     }
 
-    log::info!("start_game: writing mods to {}", txt_path.display());
-
     let mod_writer =
         mods::writer::ModWriter::new(game_id, &profile.mods, &mods_path, &workshop_path);
 
-    mod_writer
-        .write(txt_path)
-        .expect("It wasn't possible to write the mod file");
+    let mut runner = launchers::create(&app_handler, game_id, &game_path).await;
 
-    let mut runner = launchers::GameLauncher::create(&app_handler).await;
+    if runner.uses_mods_file() {
+        log::info!("start_game: writing mods to {}", txt_path.display());
 
-    if let Err(e) = runner.launch_game(game_id, &game_path, savegame_path.as_ref()) {
+        mod_writer
+            .write(txt_path)
+            .expect("It wasn't possible to write the mod file");
+    }
+
+    if let Err(e) = runner.launch_game(
+        game_id,
+        &game_path,
+        savegame_path.as_ref(),
+        mod_writer.mods(),
+    ) {
         log::error!("start_game: launch failed: {:?}", e);
 
         return Err(ErrorCode::InternalError);
@@ -187,7 +192,7 @@ pub async fn start_game<'a>(
 
     let mut state = state.lock().await;
 
-    state.game_runner = Some(Box::new(runner));
+    state.game_runner = Some(runner);
 
     log::info!("start_game: game launched successfully");
 

@@ -55,7 +55,12 @@ impl ModWriter {
         Self { mods }
     }
 
-    pub fn write(self, txt_path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
+    /// Enabled mods, sorted by load order.
+    pub fn mods(&self) -> &[Mod] {
+        &self.mods
+    }
+
+    pub fn write(&self, txt_path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
         if txt_path.exists() {
             std::fs::remove_file(&txt_path)?;
         }

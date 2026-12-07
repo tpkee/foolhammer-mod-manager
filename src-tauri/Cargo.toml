@@ -34,3 +34,4 @@ sysinfo = { version = "0.40.3", features = []   }
 uuid = { version = "1.29.2", features = ["v4"] }
 tauri-plugin-log = "2.10.2"
 log = "0.4.35"
+quick-xml = { version = "0.39.4", features = ["serialize"] }

@@ -9,7 +9,7 @@ use crate::{
     utils::ErrorCode,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct SteamConfig {
     pub steam_path: Option<PathBuf>,
     pub steam_library_path: Option<PathBuf>,
@@ -155,6 +155,22 @@ impl SteamConfig {
         })?;
 
         // Steam is eepy on a cold start; give it a moment before callers query it.
+        std::thread::sleep(std::time::Duration::from_secs(10));
+
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    fn spawn_steam(&self) -> Result<(), ErrorCode> {
+        // `-g` keeps Steam in the background; the game window is what the user wants to see.
+        std::process::Command::new("open")
+            .args(["-g", "-a", "Steam"])
+            .spawn()
+            .map_err(|e| {
+                log::error!("Failed to launch Steam: {:?}", e);
+                ErrorCode::InternalError
+            })?;
+
         std::thread::sleep(std::time::Duration::from_secs(10));
 
         Ok(())
