@@ -1,4 +1,4 @@
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use notify::{ErrorKind, PathOp, RecommendedWatcher, Watcher};
 use std::path::PathBuf;
 
 pub struct FolderWatcher {
@@ -15,7 +15,7 @@ impl FolderWatcher {
     }
 
     pub fn set_watchers(&mut self, folders: &[PathBuf]) {
-        let mut watcher_paths = self.watcher.paths_mut();
+        let mut ops: Vec<PathOp> = Vec::new();
         let mut new_paths: Vec<PathBuf> = Vec::with_capacity(folders.len());
         let old_paths = &self.paths;
 
@@ -27,7 +27,7 @@ impl FolderWatcher {
         for old_path in old_paths {
             if !folders.contains(old_path) || !old_path.exists() {
                 log::info!("Removing watch: {}", old_path.display());
-                let _ = watcher_paths.remove(old_path);
+                ops.push(PathOp::unwatch(old_path));
             }
         }
 
@@ -39,18 +39,39 @@ impl FolderWatcher {
 
             if !old_paths.contains(folder) {
                 log::info!("Adding watch: {}", folder.display());
-                if let Err(e) = watcher_paths.add(folder, RecursiveMode::NonRecursive) {
-                    log::error!("Failed to watch folder {}: {:?}", folder.display(), e);
-                }
+                ops.push(PathOp::watch_non_recursive(folder));
             }
 
             new_paths.push(folder.clone());
         }
 
-        match watcher_paths.commit() {
-            Ok(()) => log::info!("Watching folders: {:?}", new_paths),
-            Err(e) => log::warn!("Failed to commit folder watcher changes: {:?}", e),
+        // A batch stops at the first failure, so retry whatever was not attempted
+        loop {
+            let e = match self.watcher.update_paths(std::mem::take(&mut ops)) {
+                Ok(()) => break,
+                Err(e) => e,
+            };
+            match &e.origin {
+                Some(PathOp::Unwatch(path)) if matches!(e.source.kind, ErrorKind::WatchNotFound) => {
+                    log::debug!("No watch to remove on {}", path.display());
+                }
+                Some(op) => {
+                    log::error!(
+                        "Failed to update watch on {}: {:?}",
+                        op.as_path().display(),
+                        e.source
+                    );
+                }
+                None => {
+                    // No failed operation to skip, so retrying would repeat the same failure
+                    log::warn!("Failed to commit folder watcher changes: {:?}", e.source);
+                    break;
+                }
+            }
+            ops = e.remaining;
         }
+
+        log::info!("Watching folders: {:?}", new_paths);
 
         self.paths = new_paths;
     }
