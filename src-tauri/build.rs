@@ -17,7 +17,11 @@ fn main() {
         let mut dll = None;
         if let Ok(entries) = fs::read_dir(build_dir) {
             'outer: for e in entries.flatten() {
-                if !e.file_name().to_string_lossy().starts_with("steamworks-sys") {
+                if !e
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("steamworks-sys")
+                {
                     continue;
                 }
                 let p = e.path();
