@@ -67,15 +67,14 @@
 
     <app-table :loading="loading" :columns="columns" :list="getList">
       <template #default="{ items, columns: cols }">
-        <div ref="containerList" class="relative overflow-y-auto">
-          <div
-            v-for="data of items"
-            :key="data.name"
-            class="group"
-          >
+        <DragDropProvider @drag-start="onDragStart" @drag-end="onDragEnd">
+          <div class="relative overflow-y-auto">
             <item-mod
+              v-for="(data, i) of items"
+              :key="data.name"
               v-model:order="data.order"
               v-model:enabled="data.enabled!"
+              :index="i"
               :columns="cols"
               :name="data.name!"
               :custom-name="data.customName"
@@ -91,9 +90,8 @@
               @rename="openRenameMod(data)"
               @refresh="emit('refresh')"
             />
-            <div class="h-px mx-2.5 bg-gray-800 group-last:bg-transparent select-none" :aria-hidden="true" />
           </div>
-        </div>
+        </DragDropProvider>
       </template>
     </app-table>
   </div>
@@ -136,10 +134,13 @@
 </template>
 
 <script lang="ts" setup>
-import type Sortable from 'sortablejs'
+import type { DragEndEvent } from '@dnd-kit/vue'
 import type { AppTableColumn } from '~/types/common/AppTable'
 import type { ModResponseDto, ProfileResponseDto } from '~/types/dto'
-import { compareModNames } from '~/utils/sort'
+import { arrayMove } from '@dnd-kit/helpers'
+import { DragDropProvider } from '@dnd-kit/vue'
+import { isSortable } from '@dnd-kit/vue/sortable'
+import { compareModNames, moveWithinSubset } from '~/utils/sort'
 
 // Props
 const props = defineProps<{
@@ -179,7 +180,6 @@ async function updateInvertModNames(value: boolean) {
 const refModalMod = useTemplateRef('modalMod')
 const refModalProfileGroups = useTemplateRef('modalProfileGroups')
 const refModalRenameMod = useTemplateRef('modalRenameMod')
-const refContainerList = useTemplateRef('containerList')
 
 // Non-reactive state
 const sortOptions = [
@@ -357,43 +357,40 @@ function changeOrder(name: string, value: number) {
     mod.order = value
 }
 
-// Misc
-useMultiDrag(refContainerList, {
-  enabled: isDragEnabled,
-  onDragEnd(event: Sortable.SortableEvent) {
-    const orderedNames = getList.value.map(m => m.name!)
+function onDragStart() {
+  document.body.classList.add('is-dragging')
+}
 
-    const moves = event.oldIndicies?.length
-      ? event.oldIndicies.map((old, i) => ({ oldIndex: old.index, newIndex: event.newIndicies![i]!.index }))
-      : [
-          { oldIndex: event.oldIndex!, newIndex: event.newIndex! },
-        ]
+function onDragEnd(event: DragEndEvent) {
+  document.body.classList.remove('is-dragging')
 
-    const movedNames = moves.map(m => orderedNames[m.oldIndex]!)
+  const { source } = event.operation
+  if (event.canceled || !isSortable(source) || source.initialIndex === source.index)
+    return
 
-    for (const { oldIndex } of moves.toSorted((a, b) => b.oldIndex - a.oldIndex))
-      orderedNames.splice(oldIndex, 1)
+  const moved = String(source.id)
+  // Visible rows in display order, after the move.
+  const visible = arrayMove(getList.value.map(m => m.name!), source.initialIndex, source.index)
+  // `getList` is reversed when sortOrder is 'asc' (see its comparator), normalize to ascending order.
+  const visibleAsc = filters.value.sortOrder === 'asc'
+    ? visible.toReversed()
+    : visible
+  const fullAsc = localList.value
+    .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map(m => m.name!)
 
-    const insertions = movedNames.map((name, i) => ({ name, newIndex: moves[i]!.newIndex }))
-    for (const { name, newIndex } of insertions.sort((a, b) => a.newIndex - b.newIndex))
-      orderedNames.splice(newIndex, 0, name)
-
-    orderedNames.forEach((name, i) => {
-      const mod = localList.value.find(m => m.name === name)
-      if (mod)
-        mod.order = i + 1
-    })
-  },
-})
+  const byName = new Map(localList.value.map(m => [m.name!, m]))
+  moveWithinSubset(fullAsc, visibleAsc, moved).forEach((name, i) => {
+    const mod = byName.get(name)
+    if (mod)
+      mod.order = i + 1
+  })
+}
 </script>
 
 <style>
 .drag-highlight {
   border-left: 2px solid var(--color-purple-600);
-}
-
-.sortable-fallback {
-  display: none !important;
 }
 
 .is-dragging,
