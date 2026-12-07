@@ -1,4 +1,4 @@
-use notify::{ErrorKind, PathOp, RecommendedWatcher, Watcher};
+use notify::{PathOp, RecommendedWatcher, Watcher};
 use std::path::PathBuf;
 
 pub struct FolderWatcher {
@@ -52,15 +52,17 @@ impl FolderWatcher {
                 Err(e) => e,
             };
             match &e.origin {
-                Some(PathOp::Unwatch(path)) if matches!(e.source.kind, ErrorKind::WatchNotFound) => {
-                    log::debug!("No watch to remove on {}", path.display());
-                }
+                // The watch may already be gone with its folder, as before notify 9
+                Some(PathOp::Unwatch(_)) => {}
                 Some(op) => {
                     log::error!(
                         "Failed to update watch on {}: {:?}",
                         op.as_path().display(),
                         e.source
                     );
+                    if let PathOp::Watch(path, _) = op {
+                        new_paths.retain(|p| p != path);
+                    }
                 }
                 None => {
                     // No failed operation to skip, so retrying would repeat the same failure
