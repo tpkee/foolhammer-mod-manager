@@ -1,8 +1,7 @@
-use crate::supported_games::SupportedGames;
+use crate::{mods::writer::Mod, supported_games::SupportedGames};
 use std::{
     error::Error,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 #[cfg(target_os = "linux")]
@@ -16,19 +15,32 @@ pub trait GameManager: Send {
         game_id: SupportedGames,
         game_path: &Path,
         save_path: Option<&PathBuf>, // the absolute path conteining the savegame file too
+        mods: &[Mod],                // enabled mods, in load order
     ) -> Result<(), Box<dyn Error>>;
     fn kill_game(&mut self) -> Result<(), Box<dyn Error>>;
-    fn get_command(&mut self) -> &mut Command;
+    /// Whether the game reads its mod list from `used_mods.txt` in the game folder.
+    fn uses_mods_file(&self) -> bool {
+        true
+    }
 }
 
-#[cfg(target_os = "linux")]
-pub(crate) type GameLauncher = linux::LinuxLauncher;
-#[cfg(target_os = "windows")]
-pub(crate) type GameLauncher = windows::WindowsLauncher;
+/// Pick the right launcher for this platform and install.
+pub(crate) async fn create(
+    app_handle: &tauri::AppHandle,
+    game_id: SupportedGames,
+    game_path: &Path,
+) -> Box<dyn GameManager> {
+    let _ = (game_id, game_path);
 
-impl GameLauncher {
-    pub(crate) async fn create(app_handle: &tauri::AppHandle) -> GameLauncher {
-        log::info!("Initializing {} game launcher", std::env::consts::OS);
-        GameLauncher::new(app_handle).await
+    #[cfg(target_os = "windows")]
+    {
+        log::info!("Initializing windows game launcher");
+        Box::new(windows::WindowsLauncher::new(app_handle).await)
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        log::info!("Initializing linux (Proton) game launcher");
+        Box::new(linux::LinuxLauncher::new(app_handle).await)
     }
 }

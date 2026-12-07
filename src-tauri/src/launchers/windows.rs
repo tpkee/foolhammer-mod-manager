@@ -35,6 +35,7 @@ impl super::GameManager for WindowsLauncher {
         game_id: SupportedGames,
         game_path: &Path,
         save_path: Option<&PathBuf>,
+        _mods: &[crate::mods::writer::Mod], // read from used_mods.txt instead
     ) -> Result<(), Box<dyn Error>> {
         let game_id_str: String = game_id.into();
         log::info!(
@@ -100,7 +101,9 @@ impl super::GameManager for WindowsLauncher {
 
         Ok(())
     }
+}
 
+impl WindowsLauncher {
     fn get_command(&mut self) -> &mut Command {
         self.command.args(["/C", "start"])
     }
