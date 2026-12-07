@@ -20,7 +20,7 @@
     "@tauri-apps/plugin-log": "~2.10.2",
     "@types/sortablejs": "^1.15.9",
     "@vueuse/nuxt": "15.0.0",
-    "nuxt": "^4.6.4",
+    "nuxt": "^4.7.1",
     "sortablejs": "^1.15.7",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.45",
