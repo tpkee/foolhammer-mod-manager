@@ -60,10 +60,5 @@ pub(crate) async fn create(
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn steam_config(app_handle: &tauri::AppHandle) -> crate::utils::steam::SteamConfig {
-    crate::utils::steam::SteamConfig::from_app_handle(app_handle).unwrap_or(
-        crate::utils::steam::SteamConfig {
-            steam_path: None,
-            steam_library_path: None,
-        },
-    )
+    crate::utils::steam::SteamConfig::from_app_handle(app_handle).unwrap_or_default()
 }

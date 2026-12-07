@@ -32,10 +32,7 @@ impl LinuxLauncher {
             .expect("Failed to update or install umu-launcher");
 
         let command = Command::new("python");
-        let steam_config = SteamConfig::from_app_handle(app_handler).unwrap_or(SteamConfig {
-            steam_path: None,
-            steam_library_path: None,
-        });
+        let steam_config = SteamConfig::from_app_handle(app_handler).unwrap_or_default();
 
         Self {
             runner_path: launcher_path,

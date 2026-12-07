@@ -9,7 +9,7 @@ use crate::{
     utils::ErrorCode,
 };
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct SteamConfig {
     pub steam_path: Option<PathBuf>,
     pub steam_library_path: Option<PathBuf>,
