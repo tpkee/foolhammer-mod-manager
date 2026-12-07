@@ -137,7 +137,7 @@ impl super::GameManager for FeralLauncher {
             &data_dir.join("VFS/Local/mods"),
             game_data_dir.as_deref(),
         )?;
-        let command_line = build_command_line(&load_names, save_path);
+        let command_line = build_command_line(&load_names, save_path)?;
         log::info!("Feral extra command line: {}", command_line);
 
         write_preferences(info, &data_dir.join(PREFS_FILE), &command_line)?;
@@ -224,35 +224,36 @@ fn link_mods(
 
 /// The script appended to the game's command line: the same `mod "x.pack";` entries
 /// the Windows game reads from `used_mods.txt`, plus the save to load, if any.
-fn build_command_line(load_names: &[String], save_path: Option<&PathBuf>) -> String {
-    let mut entries: Vec<String> = load_names
-        .iter()
-        .filter(|name| is_safe_name(name))
-        .map(|name| format!("mod \"{name}\";"))
-        .collect();
+fn build_command_line(
+    load_names: &[String],
+    save_path: Option<&PathBuf>,
+) -> Result<String, Box<dyn Error>> {
+    let mut entries = Vec::with_capacity(load_names.len() + 1);
+    for name in load_names {
+        entries.push(format!("mod \"{}\";", check_name(name)?));
+    }
 
     // Inside the Feral VFS the host path means nothing; the game looks the save up by
     // name in its own save folder.
     if let Some(save_name) = save_path.and_then(|p| p.file_name()) {
         let save_name = save_name.to_string_lossy();
-        if is_safe_name(&save_name) {
-            entries.push(format!("game_startup_mode campaign_load \"{save_name}\";"));
-        }
+        entries.push(format!(
+            "game_startup_mode campaign_load \"{}\";",
+            check_name(&save_name)?
+        ));
     }
 
-    entries.join(" ")
+    Ok(entries.join(" "))
 }
 
 /// The game's script has no escaping, so a `"` or `;` would end the entry early.
-fn is_safe_name(name: &str) -> bool {
-    let safe = !name.contains(['"', ';']);
-    if !safe {
-        log::warn!(
-            "Skipping {:?}: names with '\"' or ';' can't be passed to the game",
-            name
-        );
+fn check_name(name: &str) -> Result<&str, String> {
+    if name.contains(['"', ';']) {
+        return Err(format!(
+            "{name:?} can't be passed to the game: names can't contain '\"' or ';'"
+        ));
     }
-    safe
+    Ok(name)
 }
 
 /// Point Feral at our mod list and skip its launcher.
@@ -366,16 +367,18 @@ mod tests {
         let names = vec!["!b.pack".to_string(), "a.pack".to_string()];
         let save = PathBuf::from("/saves/my campaign.save");
         assert_eq!(
-            build_command_line(&names, Some(&save)),
+            build_command_line(&names, Some(&save)).unwrap(),
             r#"mod "!b.pack"; mod "a.pack"; game_startup_mode campaign_load "my campaign.save";"#
         );
-        assert_eq!(build_command_line(&[], None), "");
+        assert_eq!(build_command_line(&[], None).unwrap(), "");
+    }
+
+    #[test]
+    fn command_line_rejects_unsafe_names() {
         let bad = vec!["a\"b.pack".to_string(), "ok.pack".to_string()];
+        assert!(build_command_line(&bad, None).is_err());
         let bad_save = PathBuf::from("/saves/x;y.save");
-        assert_eq!(
-            build_command_line(&bad, Some(&bad_save)),
-            r#"mod "ok.pack";"#
-        );
+        assert!(build_command_line(&["ok.pack".to_string()], Some(&bad_save)).is_err());
     }
 
     #[test]
