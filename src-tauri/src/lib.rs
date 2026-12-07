@@ -59,6 +59,9 @@ pub fn run() {
 
             app.manage(Mutex::new(default_state));
 
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            std::thread::spawn(launchers::feral::restore_pending_preferences);
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
