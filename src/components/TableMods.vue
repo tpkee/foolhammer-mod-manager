@@ -183,19 +183,13 @@ const refContainerList = useTemplateRef('containerList')
 
 // Non-reactive state
 const sortOptions = [
-  {
-    value: '',
-    label: 'Sort by',
-    disabled: true,
-    selected: true,
-  },
   { value: 'order', label: 'Order' },
   { value: 'name', label: 'Name' },
   { value: 'pack', label: 'Pack' },
   { value: 'lastUpdate', label: 'Last update' },
 ]
 const orderOptions = [
-  { value: 'asc', label: 'Asc', selected: true },
+  { value: 'asc', label: 'Asc' },
   { value: 'desc', label: 'Desc' },
 ]
 
