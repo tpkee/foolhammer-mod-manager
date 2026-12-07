@@ -222,11 +222,13 @@ impl GameStore {
             default_game.game_id,
             default_game.saves_path,
             steam_config,
+            &game_path,
         );
         log::info!("new_game({}): saves_path={:?}", game_id, saves_path);
 
         let mods_path =
-            resolve_existing_path!(&game_path, default_game.mods_path).unwrap_or_default();
+            resolve_existing_path!(&game_path, default_game.platform_mods_path(&game_path))
+                .unwrap_or_default();
         log::info!("new_game({}): mods_path={}", game_id, mods_path.display());
 
         let default_profile =

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tauri::Manager;
 
@@ -14,10 +14,12 @@ pub fn generate_store_path(app: &tauri::AppHandle, relative_path: &str) -> std::
     path
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
 pub fn retrieve_saves_absolute_path(
     game_id: SupportedGames,
     relative_path: &str,
     steam_config: &SteamConfig,
+    game_path: &Path,
 ) -> Option<PathBuf> {
     let game_id_str: String = game_id.into();
     log::info!(
@@ -32,6 +34,18 @@ pub fn retrieve_saves_absolute_path(
         "windows" => {
             log::info!("Saves path (windows data dir): {}", data_dir.display());
             Some(data_dir)
+        }
+        #[cfg(target_os = "macos")]
+        "macos" => {
+            let path = feral_saves_path(game_id, relative_path);
+            log::info!("Saves path (macOS/Feral): {:?}", path);
+            path
+        }
+        #[cfg(target_os = "linux")]
+        _ if crate::launchers::feral::is_native_install(game_id, game_path) => {
+            let path = feral_saves_path(game_id, relative_path);
+            log::info!("Saves path (linux/Feral): {:?}", path);
+            path
         }
         _ => {
             if let Some(steam_path) = steam_config.get_steam_path() {
@@ -67,4 +81,22 @@ pub fn retrieve_saves_absolute_path(
     }
 
     path
+}
+
+/// Saves folder of a native Feral port. Feral maps `Roaming\The Creative Assembly\<Game>`
+/// onto `SaveData/Steam Saves (<steam id>)/<Game>` (see vfs-config.xml in the app bundle).
+/// With several Steam accounts, the most recently used one wins.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn feral_saves_path(game_id: SupportedGames, relative_path: &str) -> Option<PathBuf> {
+    let save_data = crate::launchers::feral::feral_data_dir(game_id)?.join("SaveData");
+    let steam_saves = std::fs::read_dir(&save_data)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_dir() && e.file_name().to_string_lossy().starts_with("Steam Saves"))
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())?
+        .path();
+    let relative = relative_path
+        .trim_matches('/')
+        .trim_start_matches("The Creative Assembly/");
+    Some(steam_saves.join(relative))
 }
