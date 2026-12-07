@@ -25,7 +25,7 @@
     </template>
 
     <template #enabled>
-      <app-tooltip :content="name" :disabled="canEnable">
+      <app-tooltip :disabled="canEnable">
         <app-checkbox
           v-model="enabled"
           label="Is enabled?"
