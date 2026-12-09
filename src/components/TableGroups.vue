@@ -10,19 +10,25 @@
       <app-table-column
         id="name"
         header="Name"
-        accessor="name"
         sort-fn="alphanumeric"
         sortable
         searchable
         :span="7"
-      />
+      >
+        <template #default="{ row }: { row: GroupResponseDto }">
+          {{ row.name }}
+        </template>
+      </app-table-column>
       <app-table-column
         id="mods"
         header="Mods"
-        :accessor="countMods"
         sortable
         :span="4"
-      />
+      >
+        <template #default="{ row }: { row: GroupResponseDto }">
+          {{ row.mods?.length ?? 0 }}
+        </template>
+      </app-table-column>
       <app-table-column id="actions" :span="1" cell-class="text-right" />
 
       <template #row="{ row }">
@@ -48,9 +54,5 @@ const search = ref('')
 
 function getRowId(group: GroupResponseDto, index: number) {
   return group.id ?? String(index)
-}
-
-function countMods(group: GroupResponseDto) {
-  return group.mods?.length ?? 0
 }
 </script>

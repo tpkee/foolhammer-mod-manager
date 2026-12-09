@@ -1,4 +1,5 @@
 import type { Column, ColumnDef, Row, RowData, Table } from '@tanstack/vue-table'
+import type { VNodeArrayChildren, VNodeChild } from 'vue'
 import type { AppColumnMeta } from '~/types/common/AppTable'
 import {
   columnFilteringFeature,
@@ -20,6 +21,7 @@ import {
   sortFn_text,
   tableFeatures,
 } from '@tanstack/vue-table'
+import { Comment, isVNode } from 'vue'
 
 /** Shared feature registry for every `<app-table>`. */
 export const appTableFeatures = tableFeatures({
@@ -51,3 +53,26 @@ export type AppTable<T extends RowData> = Table<AppTableFeatures, T>
 export type AppRow<T extends RowData> = Row<AppTableFeatures, T>
 export type AppColumn<T extends RowData> = Column<AppTableFeatures, T, unknown>
 export type AppColumnDef<T extends RowData> = ColumnDef<AppTableFeatures, T, any>
+
+export function getSlotValue(nodes: VNodeArrayChildren): string | number {
+  const text = collectText(nodes).trim()
+  const number = Number(text)
+  return text !== '' && Number.isFinite(number)
+    ? number
+    : text
+}
+
+function collectText(children: VNodeArrayChildren | VNodeChild): string {
+  if (children == null || typeof children === 'boolean')
+    return ''
+  if (typeof children === 'string' || typeof children === 'number')
+    return String(children)
+  if (Array.isArray(children))
+    return children.map(collectText).join('')
+  if (isVNode(children)) {
+    if (children.type === Comment)
+      return ''
+    return collectText(children.children as VNodeArrayChildren | VNodeChild)
+  }
+  return ''
+}

@@ -11,26 +11,35 @@
       <app-table-column
         id="name"
         header="Name"
-        accessor="name"
         sort-fn="alphanumeric"
         sortable
         searchable
         :span="3"
-      />
+      >
+        <template #default="{ row }: { row: ProfileResponseDto }">
+          {{ row.name }}
+        </template>
+      </app-table-column>
       <app-table-column
         id="activeMods"
         header="Active Mods"
-        :accessor="countActiveMods"
         sortable
         :span="3"
-      />
+      >
+        <template #default="{ row }: { row: ProfileResponseDto }">
+          {{ getActiveModsCount.get(row.id) ?? 0 }}
+        </template>
+      </app-table-column>
       <app-table-column
         id="groups"
         header="Groups"
-        :accessor="countGroups"
         sortable
         :span="2"
-      />
+      >
+        <template #default="{ row }: { row: ProfileResponseDto }">
+          {{ row.groups?.length ?? 0 }}
+        </template>
+      </app-table-column>
       <app-table-column id="actions" :span="1" cell-class="text-right" />
 
       <template #row="{ row }">
@@ -50,7 +59,7 @@
 import type { ProfileResponseDto } from '~/types/dto/profiles'
 
 // Props
-defineProps<{
+const props = defineProps<{
   profiles: ProfileResponseDto[]
   gameId: string
 }>()
@@ -61,16 +70,14 @@ const gameStore = useGameStore()
 // Reactive state
 const search = ref('')
 
+// Computed
+const getActiveModsCount = computed(() => new Map(props.profiles.map(profile => [
+  profile.id,
+  profile.mods?.filter(mod => mod?.enabled).length ?? 0,
+])))
+
 // Functions
 function getRowId(profile: ProfileResponseDto, index: number) {
   return profile.id ?? String(index)
-}
-
-function countActiveMods(profile: ProfileResponseDto) {
-  return profile.mods?.filter(m => m?.enabled).length ?? 0
-}
-
-function countGroups(profile: ProfileResponseDto) {
-  return profile.groups?.length ?? 0
 }
 </script>

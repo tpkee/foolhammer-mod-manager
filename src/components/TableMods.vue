@@ -78,45 +78,52 @@
         <app-table-column
           id="order"
           header="Order"
-          :accessor="getOrder"
           sort-fn="basic"
           sortable
           :span="isDragEnabled ? 2 : 1"
           :header-class="isDragEnabled ? 'pl-11.5' : ''"
-        />
-        <app-table-column
-          id="enabled"
-          header="Enabled?"
-          :accessor="isEnabled"
-          :span="1"
-        />
+        >
+          <template #default="{ row }: { row: ModResponseDto }">
+            {{ row.order ?? 0 }}
+          </template>
+        </app-table-column>
+        <app-table-column id="enabled" header="Enabled?" :span="1" />
         <app-table-column
           id="name"
           header="Name"
-          :accessor="getDisplayName"
           :sort-fn="sortByName"
           sortable
           :hidden="invertNames"
           :span="5"
-        />
+        >
+          <template #default="{ row }">
+            {{ getDisplayName(row) }}
+          </template>
+        </app-table-column>
         <app-table-column
           id="pack"
           header="Pack"
-          :accessor="getPackName"
           :sort-fn="sortByPack"
           sortable
           searchable
           :hidden="!invertNames"
           :span="5"
-        />
+        >
+          <template #default="{ row }">
+            {{ getPackName(row) }}
+          </template>
+        </app-table-column>
         <app-table-column
           id="lastUpdate"
           header="Last update"
-          :accessor="getLastUpdated"
           :sort-fn="sortByLastUpdate"
           sortable
           :span="3"
-        />
+        >
+          <template #default="{ row }">
+            {{ row.lastUpdated }}
+          </template>
+        </app-table-column>
         <app-table-column id="groups" header="Groups" :span="1" />
         <app-table-column id="actions" :span="1" />
 
@@ -387,16 +394,8 @@ function getRowId(mod: ModResponseDto) {
   return mod.name!
 }
 
-// Column accessors & comparators (comparators sort ascending; TanStack reverses for desc)
+// Column comparators (sort ascending; TanStack reverses for desc)
 type ModSortFn = SortFn<AppTableFeatures, ModResponseDto>
-
-function getOrder(mod: ModResponseDto) {
-  return mod.order ?? 0
-}
-
-function isEnabled(mod: ModResponseDto) {
-  return !!mod.enabled
-}
 
 function getDisplayName(mod: ModResponseDto) {
   return mod.customName ?? mod.name ?? ''
@@ -404,10 +403,6 @@ function getDisplayName(mod: ModResponseDto) {
 
 function getPackName(mod: ModResponseDto) {
   return mod.name ?? ''
-}
-
-function getLastUpdated(mod: ModResponseDto) {
-  return mod.lastUpdated ?? ''
 }
 
 const sortByName: ModSortFn = (a, b) => getDisplayName(a.original).localeCompare(getDisplayName(b.original))
