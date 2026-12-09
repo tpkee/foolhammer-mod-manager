@@ -9,6 +9,8 @@
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
+    "@dnd-kit/helpers": "0.5.3",
+    "@dnd-kit/vue": "0.5.3",
     "@nuxt/a11y": "1.0.0-alpha.1",
     "@nuxt/eslint": "1.17.0",
     "@nuxt/hints": "1.1.5",
@@ -18,11 +20,9 @@
     "@tauri-apps/api": "~2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-log": "~2.10.2",
-    "@types/sortablejs": "^1.15.9",
     "@vueuse/nuxt": "15.0.0",
     "nuxt": "^4.7.1",
     "reka-ui": "^2.12.0",
-    "sortablejs": "^1.15.7",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.45",
     "vue-router": "5.5.1",
