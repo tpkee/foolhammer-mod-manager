@@ -1,5 +1,5 @@
 <template>
-  <table-row :columns="columns">
+  <table-row :row="row">
     <template #name>
       <span class="font-medium truncate">{{ group.name }}</span>
     </template>
@@ -37,8 +37,8 @@
 </template>
 
 <script lang="ts" setup>
-import type { AppTableColumn } from '~/types/common/AppTable'
 import type { GroupResponseDto } from '~/types/dto'
+import type { AppRow } from '~/utils/table'
 
 import IconMiAdd from '~icons/mi/add'
 import IconMiDelete from '~icons/mi/delete'
@@ -46,7 +46,7 @@ import IconMiEdit from '~icons/mi/edit'
 import IconMiLayers from '~icons/mi/layers'
 
 const props = defineProps<{
-  columns: AppTableColumn[]
+  row: AppRow<GroupResponseDto>
   group: GroupResponseDto
   gameId: string
 }>()

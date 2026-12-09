@@ -2,51 +2,55 @@
   <div class="space-y-2.5">
     <app-input v-model="search" placeholder="Search..." type="search" class="w-full block" label="Search" />
 
-    <app-table :columns="columns" :list="filteredGroups">
-      <template #default="{ columns: cols }">
-        <div class="relative overflow-y-auto">
-          <div
-            v-for="(data, index) of filteredGroups"
-            :key="index"
-            class="group"
-          >
-            <item-group
-              :group="data"
-              :game-id="gameId"
-              :columns="cols"
-            />
-            <div class="h-px mx-2.5 bg-gray-800 group-last:bg-transparent select-none" :aria-hidden="true" />
-          </div>
-        </div>
+    <app-table
+      v-model:global-filter="search"
+      :data="groups"
+      :get-row-id="getRowId"
+    >
+      <app-table-column
+        id="name"
+        header="Name"
+        accessor="name"
+        sort-fn="alphanumeric"
+        sortable
+        searchable
+        :span="7"
+      />
+      <app-table-column
+        id="mods"
+        header="Mods"
+        :accessor="countMods"
+        sortable
+        :span="4"
+      />
+      <app-table-column id="actions" :span="1" cell-class="text-right" />
+
+      <template #row="{ row }">
+        <item-group
+          :row="row"
+          :group="row.original"
+          :game-id="gameId"
+        />
       </template>
     </app-table>
   </div>
 </template>
 
 <script lang="ts" setup>
-import type { AppTableColumn } from '~/types/common/AppTable'
 import type { GroupResponseDto } from '~/types/dto'
 
-const props = defineProps<{
+defineProps<{
   groups: GroupResponseDto[]
   gameId: string
 }>()
 
-const columns: AppTableColumn[] = [
-  { key: 'name', label: 'Name', span: 7 },
-  { key: 'mods', label: 'Mods', span: 4 },
-  {
-    key: 'actions',
-    label: '',
-    span: 1,
-    cellClass: 'justify-self-end',
-  },
-]
-
 const search = ref('')
 
-const filteredGroups = computed(() => {
-  const q = search.value.toLowerCase()
-  return props.groups.filter(g => g?.name?.toLowerCase().includes(q))
-})
+function getRowId(group: GroupResponseDto, index: number) {
+  return group.id ?? String(index)
+}
+
+function countMods(group: GroupResponseDto) {
+  return group.mods?.length ?? 0
+}
 </script>
