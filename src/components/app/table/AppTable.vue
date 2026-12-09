@@ -74,7 +74,7 @@ const columnFilters = defineModel<ColumnFiltersState>('columnFilters', {
   default: () => [],
 })
 
-const { columns, registerColumn, refreshColumnOrder } = createColumnRegistry<T>()
+const { columns, registerColumn } = createColumnRegistry<T>()
 
 const columnVisibility = computed<ColumnVisibilityState>(() => Object.fromEntries(
   columns.value.map(column => [column.id, !column.meta?.hidden]),
@@ -110,7 +110,6 @@ const table = useTable({
 provideAppTable({
   table: table as unknown as AppTable<any>,
   registerColumn,
-  refreshColumnOrder,
 })
 
 const visibleColumns = computed(() => table.getVisibleLeafColumns())

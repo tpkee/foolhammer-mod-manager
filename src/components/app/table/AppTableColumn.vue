@@ -31,7 +31,7 @@ const slots = defineSlots<{
   header?: (props: { column: AppColumn<T> }) => any
 }>()
 
-const { registerColumn, refreshColumnOrder } = injectAppTable()
+const { registerColumn } = injectAppTable()
 
 const def = computed(() => {
   const column: Record<string, unknown> = {
@@ -67,9 +67,11 @@ const def = computed(() => {
   return column as unknown as AppColumnDef<T>
 })
 
-const instance = getCurrentInstance()
-const unregister = registerColumn(def, () => instance?.vnode.el as Nullable<Node>)
+const instance = getCurrentInstance()!
+let unregister: Nullable<() => void> = null
 
-onMounted(refreshColumnOrder)
-onBeforeUnmount(unregister)
+onMounted(() => {
+  unregister = registerColumn(def, instance.vnode.el as Node)
+})
+onBeforeUnmount(() => unregister?.())
 </script>
