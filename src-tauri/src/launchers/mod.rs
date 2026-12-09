@@ -20,10 +20,21 @@ pub trait GameManager: Send {
         mods: &[Mod],                // enabled mods, in load order
     ) -> Result<(), Box<dyn Error>>;
     fn kill_game(&mut self) -> Result<(), Box<dyn Error>>;
+    /// Whether the game this launcher started still has a running process.
+    fn is_running(&self) -> bool;
     /// Whether the game reads its mod list from `used_mods.txt` in the game folder.
     fn uses_mods_file(&self) -> bool {
         true
     }
+}
+
+/// Whether any process whose name contains `name` is running.
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+pub(crate) fn process_running(name: &str) -> bool {
+    sysinfo::System::new_with_specifics(
+        sysinfo::RefreshKind::nothing().with_processes(sysinfo::ProcessRefreshKind::nothing()),
+    )
+    .is_ok_and(|sys| sys.processes_by_name(name.as_ref()).next().is_some())
 }
 
 /// Pick the right launcher for this platform and install.
