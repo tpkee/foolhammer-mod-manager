@@ -65,35 +65,91 @@
       </div>
     </div>
 
-    <app-table :loading="loading" :columns="columns" :list="getList">
-      <template #default="{ items, columns: cols }">
-        <DragDropProvider @drag-start="onDragStart" @drag-end="onDragEnd">
-          <div class="relative overflow-y-auto">
-            <item-mod
-              v-for="(data, i) of items"
-              :key="data.name"
-              v-model:order="data.order"
-              v-model:enabled="data.enabled!"
-              :index="i"
-              :columns="cols"
-              :name="data.name!"
-              :custom-name="data.customName"
-              :last-updated="data.lastUpdated"
-              :image="data.image"
-              :can-enable="data.canEnable"
-              :can-reorder="data.canEnable && profile?.manualMode"
-              :can-drag="isDragEnabled"
-              :errors="getModErrors.get(data.name!) ?? []"
-              :groups="getModGroups.get(data.name!) ?? []"
-              @status="changeStatus(data.name!, $event)"
-              @order="changeOrder(data.name!, $event)"
-              @rename="openRenameMod(data)"
-              @refresh="emit('refresh')"
-            />
-          </div>
-        </DragDropProvider>
-      </template>
-    </app-table>
+    <DragDropProvider @drag-start="onDragStart" @drag-end="onDragEnd">
+      <app-table
+        ref="table"
+        v-model:sorting="sorting"
+        v-model:global-filter="filters.search"
+        :loading="loading"
+        :data="tableData"
+        :get-row-id="getRowId"
+        :global-filter-fn="searchMods"
+      >
+        <app-table-column
+          id="order"
+          header="Order"
+          sort-fn="basic"
+          sortable
+          :span="isDragEnabled ? 2 : 1"
+          :header-class="isDragEnabled ? 'pl-11.5' : ''"
+        >
+          <template #default="{ row }: { row: ModResponseDto }">
+            {{ row.order ?? 0 }}
+          </template>
+        </app-table-column>
+        <app-table-column id="enabled" header="Enabled?" :span="1" />
+        <app-table-column
+          id="name"
+          header="Name"
+          :sort-fn="sortByName"
+          sortable
+          :hidden="invertNames"
+          :span="5"
+        >
+          <template #default="{ row }">
+            {{ getDisplayName(row) }}
+          </template>
+        </app-table-column>
+        <app-table-column
+          id="pack"
+          header="Pack"
+          :sort-fn="sortByPack"
+          sortable
+          searchable
+          :hidden="!invertNames"
+          :span="5"
+        >
+          <template #default="{ row }">
+            {{ getPackName(row) }}
+          </template>
+        </app-table-column>
+        <app-table-column
+          id="lastUpdate"
+          header="Last update"
+          :sort-fn="sortByLastUpdate"
+          sortable
+          :span="3"
+        >
+          <template #default="{ row }">
+            {{ row.lastUpdated }}
+          </template>
+        </app-table-column>
+        <app-table-column id="groups" header="Groups" :span="1" />
+        <app-table-column id="actions" :span="1" />
+
+        <template #row="{ row, index }">
+          <item-mod
+            v-model:order="row.original.order"
+            v-model:enabled="row.original.enabled!"
+            :row="row"
+            :index="index"
+            :name="row.original.name!"
+            :custom-name="row.original.customName"
+            :last-updated="row.original.lastUpdated"
+            :image="row.original.image"
+            :can-enable="row.original.canEnable"
+            :can-reorder="row.original.canEnable && profile?.manualMode"
+            :can-drag="isDragEnabled"
+            :errors="getModErrors.get(row.original.name!) ?? []"
+            :groups="getModGroups.get(row.original.name!) ?? []"
+            @status="changeStatus(row.original.name!, $event)"
+            @order="changeOrder(row.original.name!, $event)"
+            @rename="openRenameMod(row.original)"
+            @refresh="emit('refresh')"
+          />
+        </template>
+      </app-table>
+    </DragDropProvider>
   </div>
 
   <modal-profile-groups
@@ -135,8 +191,9 @@
 
 <script lang="ts" setup>
 import type { DragEndEvent } from '@dnd-kit/vue'
-import type { AppTableColumn } from '~/types/common/AppTable'
+import type { FilterFn, SortFn, SortingState } from '@tanstack/vue-table'
 import type { ModResponseDto, ProfileResponseDto } from '~/types/dto'
+import type { AppTableFeatures } from '~/utils/table'
 import { arrayMove } from '@dnd-kit/helpers'
 import { DragDropProvider } from '@dnd-kit/vue'
 import { isSortable } from '@dnd-kit/vue/sortable'
@@ -180,6 +237,7 @@ async function updateInvertModNames(value: boolean) {
 const refModalMod = useTemplateRef('modalMod')
 const refModalProfileGroups = useTemplateRef('modalProfileGroups')
 const refModalRenameMod = useTemplateRef('modalRenameMod')
+const refTable = useTemplateRef('table')
 
 // Non-reactive state
 const sortOptions = [
@@ -192,9 +250,17 @@ const orderOptions = [
   { value: 'asc', label: 'Asc' },
   { value: 'desc', label: 'Desc' },
 ]
+const searchMods: FilterFn<AppTableFeatures, ModResponseDto> = (row, _columnId, filterValue: string) => {
+  const search = String(filterValue ?? '').toLowerCase()
+  const haystacks = [row.original.name?.toLowerCase() ?? '']
+  if (row.original.customName)
+    haystacks.push(row.original.customName.toLowerCase())
+  return haystacks.some(h => h.includes(search.replace(SPACE_PATTERN, '_')) || h.includes(search))
+}
 
 // Reactive state
-const filters = ref({ search: '', sortBy: 'order', sortOrder: 'desc' })
+const filters = ref({ search: '', sortBy: 'order', sortOrder: 'asc' })
+const tableData = shallowRef<ModResponseDto[]>([])
 const localList = ref<ModResponseDto[]>([])
 const renameTarget = ref<Nullable<ModResponseDto>>(null)
 const isSaving = ref(false)
@@ -206,60 +272,22 @@ const { snapshots, undo, redo, commit, cancel, canUndo, canRedo } = useHistory(l
 const hasEdits = computed(() => snapshots.value.length > 1)
 const allModsEnabled = computed(() => localList.value.every(mod => mod.enabled))
 const isDragEnabled = computed(() => !!(props.profile?.manualMode) && filters.value.sortBy === 'order')
-const columns = computed<AppTableColumn[]>(() => [
-  {
-    key: 'order',
-    label: 'Order',
-    span: isDragEnabled.value ? 2 : 1,
-    headerClass: isDragEnabled.value ? 'ml-9' : '',
+const sorting = computed<SortingState>({
+  get: () => [
+    { id: filters.value.sortBy, desc: filters.value.sortOrder === 'desc' },
+  ],
+  set: ([sort]) => {
+    if (!sort)
+      return
+    filters.value.sortBy = sort.id
+    filters.value.sortOrder = sort.desc ? 'desc' : 'asc'
   },
-  { key: 'enabled', label: 'Enabled?', span: 1 },
-  {
-    key: 'pack',
-    label: invertNames.value ? 'Pack' : 'Name',
-    span: 5,
-  },
-  { key: 'lastUpdate', label: 'Last update', span: 3 },
-  { key: 'groups', label: 'Groups', span: 1 },
-  { key: 'actions', label: '' },
-])
+})
 const getMissingMods = computed(() => {
   const profileModNames = new Set(localList.value.flatMap(mod => mod.name
     ? [mod.name]
     : []))
   return gameStore.getGameMods.filter(mod => mod.name && !profileModNames.has(mod.name))
-})
-const getList = computed(() => {
-  const search = filters.value.search.toLowerCase()
-  const { sortBy, sortOrder } = filters.value
-  const dir = sortOrder === 'asc'
-    ? -1
-    : 1
-
-  return localList.value
-    .filter((item) => {
-      if (!item.name)
-        return false
-      const haystacks = [
-        item.name.toLowerCase(),
-      ]
-      if (item.customName)
-        haystacks.push(item.customName.toLowerCase())
-      return haystacks.some(h => h.includes(search.replace(SPACE_PATTERN, '_')) || h.includes(search))
-    })
-    .sort((a, b) => {
-      switch (sortBy) {
-        case 'order': return ((a.order ?? 0) - (b.order ?? 0)) * dir
-        case 'name': return (a.customName ?? a.name!).localeCompare(b.customName ?? b.name!) * dir
-        case 'pack': return compareModNames(a.name!, b.name!) * dir
-        case 'lastUpdate': {
-          if (!a.lastUpdated || !b.lastUpdated)
-            return 0
-          return (new Date(b.lastUpdated).getTime() - new Date(a.lastUpdated).getTime()) * dir
-        }
-        default: return 0
-      }
-    })
 })
 const getModErrors = useModErrors(localList)
 const getModGroups = computed(() => {
@@ -282,6 +310,11 @@ const getModGroups = computed(() => {
 watch(() => props.list, (value) => {
   localList.value = value.map(m => ({ ...m }))
   commit()
+}, { immediate: true, deep: true })
+
+// New array on every deep change so TanStack re-sorts/re-filters after in-place edits (order, enabled).
+watch(localList, (value) => {
+  tableData.value = value.filter(m => m.name)
 }, { immediate: true, deep: true })
 
 // Functions
@@ -357,6 +390,31 @@ function changeOrder(name: string, value: number) {
     mod.order = value
 }
 
+function getRowId(mod: ModResponseDto) {
+  return mod.name!
+}
+
+// Column comparators (sort ascending; TanStack reverses for desc)
+type ModSortFn = SortFn<AppTableFeatures, ModResponseDto>
+
+function getDisplayName(mod: ModResponseDto) {
+  return mod.customName ?? mod.name ?? ''
+}
+
+function getPackName(mod: ModResponseDto) {
+  return mod.name ?? ''
+}
+
+const sortByName: ModSortFn = (a, b) => getDisplayName(a.original).localeCompare(getDisplayName(b.original))
+
+const sortByPack: ModSortFn = (a, b) => compareModNames(getPackName(a.original), getPackName(b.original))
+
+const sortByLastUpdate: ModSortFn = (a, b) => {
+  if (!a.original.lastUpdated || !b.original.lastUpdated)
+    return 0
+  return new Date(a.original.lastUpdated).getTime() - new Date(b.original.lastUpdated).getTime()
+}
+
 function onDragStart() {
   document.body.classList.add('is-dragging')
 }
@@ -370,9 +428,10 @@ function onDragEnd(event: DragEndEvent) {
 
   const moved = String(source.id)
   // Visible rows in display order, after the move.
-  const visible = arrayMove(getList.value.map(m => m.name!), source.initialIndex, source.index)
-  // `getList` is reversed when sortOrder is 'asc' (see its comparator), normalize to ascending order.
-  const visibleAsc = filters.value.sortOrder === 'asc'
+  const displayed = refTable.value?.table.getRowModel().rows.map(r => r.original.name!) ?? []
+  const visible = arrayMove(displayed, source.initialIndex, source.index)
+  // Normalize the visible rows to ascending order.
+  const visibleAsc = filters.value.sortOrder === 'desc'
     ? visible.toReversed()
     : visible
   const fullAsc = localList.value
@@ -390,7 +449,7 @@ function onDragEnd(event: DragEndEvent) {
 
 <style>
 .drag-highlight {
-  border-left: 2px solid var(--color-purple-600);
+  box-shadow: inset 2px 0 0 var(--color-purple-600);
 }
 
 .is-dragging,

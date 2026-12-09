@@ -1,28 +1,48 @@
 <template>
-  <div
-    class="grid p-2.5 border border-gray-800 items-center gap-2.5 text-left bg-gray-800 w-[400%] sm:w-[125%] md:w-full"
-    :style="gridStyle"
-  >
-    <span
-      v-for="col in columns"
-      :key="col.key"
-      :class="col.headerClass"
-      :style="spanStyle(col.span)"
-    >
-      {{ col.label }}
-    </span>
-  </div>
+  <thead class="bg-gray-800">
+    <tr v-for="group in table.getHeaderGroups()" :key="group.id">
+      <th
+        v-for="header in group.headers"
+        :key="header.id"
+        scope="col"
+        class="p-2.5 font-normal"
+        :class="header.column.columnDef.meta?.headerClass"
+        :aria-sort="getAriaSort(header.column)"
+      >
+        <template v-if="!header.isPlaceholder">
+          <button
+            v-if="header.column.getCanSort()"
+            type="button"
+            class="inline-flex items-center gap-1.5 cursor-pointer hover:text-white transition-colors"
+            @click="header.column.toggleSorting()"
+          >
+            <FlexRender :header="header" />
+            <IconMiArrowUp v-if="header.column.getIsSorted() === 'asc'" class="size-4 shrink-0" />
+            <IconMiArrowDown v-else-if="header.column.getIsSorted() === 'desc'" class="size-4 shrink-0" />
+            <IconMiSort v-else class="size-4 shrink-0 text-gray-500" />
+          </button>
+          <FlexRender v-else :header="header" />
+        </template>
+      </th>
+    </tr>
+  </thead>
 </template>
 
-<script lang="ts" setup>
-import type { AppTableColumn } from '~/types/common/AppTable'
+<script lang="ts" setup generic="T extends RowData">
+import type { RowData } from '@tanstack/vue-table'
+import type { AppColumn, AppTable } from '~/utils/table'
+import { FlexRender } from '@tanstack/vue-table'
 
-const props = defineProps<{ columns: AppTableColumn[] }>()
+defineProps<{ table: AppTable<T> }>()
 
-const totalCols = computed(() => props.columns.reduce((acc, col) => acc + (col.span ?? 1), 0))
-const gridStyle = computed(() => ({ gridTemplateColumns: `repeat(${totalCols.value}, minmax(0, 1fr))` }))
-
-function spanStyle(span = 1) {
-  return { gridColumn: `span ${span} / span ${span}` }
+function getAriaSort(column: AppColumn<T>) {
+  if (!column.getCanSort())
+    return undefined
+  const sorted = column.getIsSorted()
+  if (sorted === 'asc')
+    return 'ascending'
+  if (sorted === 'desc')
+    return 'descending'
+  return 'none'
 }
 </script>

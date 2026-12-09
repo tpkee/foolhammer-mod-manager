@@ -1,23 +1,122 @@
 <template>
   <div class="border overflow-hidden rounded border-gray-700 overflow-x-auto md:overflow-x-hidden">
-    <table-head :columns="columns" />
-    <transition
-      mode="out-in"
-    >
-      <slot v-if="!loading" :items="list" :columns="columns" />
-      <table-skeleton v-else :columns="columns" :rows="8" />
-    </transition>
+    <!-- <app-table-column> children: render nothing, only register their column -->
+    <slot />
+
+    <table class="table-fixed border-collapse text-left w-[400%] sm:w-[125%] md:w-full">
+      <colgroup>
+        <col
+          v-for="column in visibleColumns"
+          :key="column.id"
+          :style="{ width: `${((column.columnDef.meta?.span ?? 1) / totalSpan) * 100}%` }"
+        >
+      </colgroup>
+
+      <table-head :table="table" />
+
+      <transition mode="out-in">
+        <table-skeleton
+          v-if="loading"
+          key="skeleton"
+          :columns="visibleColumns"
+          :rows="8"
+        />
+        <tbody v-else key="rows">
+          <template v-for="(row, index) in rows" :key="row.id">
+            <slot name="row" :row="row" :index="index">
+              <table-row :row="row" />
+            </slot>
+          </template>
+          <tr v-if="!rows.length">
+            <td :colspan="visibleColumns.length" class="p-2.5 text-center text-sm text-gray-400">
+              <slot name="empty">
+                No results
+              </slot>
+            </td>
+          </tr>
+        </tbody>
+      </transition>
+    </table>
   </div>
 </template>
 
-<script lang="ts" setup generic="T">
-import type { AppTableColumn } from '~/types/common/AppTable'
+<script lang="ts" setup generic="T extends RowData">
+import type {
+  ColumnFiltersState,
+  ColumnVisibilityState,
+  FilterFnOption,
+  RowData,
+  SortingState,
+} from '@tanstack/vue-table'
+import type { AppRow, AppTable, AppTableFeatures } from '~/utils/table'
+import { functionalUpdate, useTable } from '@tanstack/vue-table'
+import { appTableFeatures } from '~/utils/table'
 
-defineProps<{
-  columns: AppTableColumn[]
-  list: T[]
+const props = defineProps<{
+  data: T[]
   loading?: boolean
+  getRowId?: (row: T, index: number) => string
+  globalFilterFn?: FilterFnOption<AppTableFeatures, T>
 }>()
+
+defineSlots<{
+  /** `<app-table-column>` declarations. */
+  default?: () => any
+  row?: (props: { row: AppRow<T>, index: number }) => any
+  empty?: () => any
+}>()
+
+const sorting = defineModel<SortingState>('sorting', {
+  default: () => [],
+})
+const globalFilter = defineModel<string>('globalFilter', { default: '' })
+const columnFilters = defineModel<ColumnFiltersState>('columnFilters', {
+  default: () => [],
+})
+
+const { columns, registerColumn } = createColumnRegistry<T>()
+
+const columnVisibility = computed<ColumnVisibilityState>(() => Object.fromEntries(
+  columns.value.map(column => [column.id, !column.meta?.hidden]),
+))
+
+const table = useTable({
+  features: appTableFeatures,
+  data: toRef(props, 'data'),
+  columns,
+  getRowId: props.getRowId,
+  globalFilterFn: props.globalFilterFn ?? 'includesString',
+  enableMultiSort: false,
+  enableSortingRemoval: false,
+  sortDescFirst: false,
+  state: computed(() => ({
+    sorting: sorting.value,
+    globalFilter: globalFilter.value,
+    columnFilters: columnFilters.value,
+    columnVisibility: columnVisibility.value,
+  })),
+  onSortingChange: (updater) => {
+    sorting.value = functionalUpdate(updater, sorting.value)
+  },
+  onGlobalFilterChange: (updater) => {
+    globalFilter.value = functionalUpdate(updater, globalFilter.value)
+  },
+  onColumnFiltersChange: (updater) => {
+    columnFilters.value = functionalUpdate(updater, columnFilters.value)
+  },
+})
+
+// The context is shared by every row type, so it is typed loosely (TanStack generics are invariant).
+provideAppTable({
+  table: table as unknown as AppTable<any>,
+  registerColumn,
+})
+
+const visibleColumns = computed(() => table.getVisibleLeafColumns())
+const totalSpan = computed(() => visibleColumns.value.reduce((acc, col) => acc + (col.columnDef.meta?.span ?? 1), 0))
+const rows = computed(() => table.getRowModel().rows)
+
+defineExpose({ table })
 </script>
 
 <style scoped>
