@@ -1,6 +1,7 @@
 <script lang="ts" setup generic="T extends RowData = any">
 import type { FilterFnOption, RowData, SortFnOption } from '@tanstack/vue-table'
 import type { AppColumn, AppColumnDef, AppTableFeatures } from '~/utils/table'
+import { Fragment, h } from 'vue'
 import { getSlotValue } from '~/utils/table'
 
 defineOptions({
@@ -19,6 +20,8 @@ const props = defineProps<{
   /** Hides the column (it can still be sorted, filtered and searched). */
   hidden?: boolean
   span?: number
+  /** Fixed CSS width, e.g. `52px`. */
+  width?: string
   headerClass?: string
   cellClass?: string
 }>()
@@ -34,13 +37,17 @@ const def = computed(() => {
   const column: Record<string, unknown> = {
     id: props.id,
     header: slots.header
-      ? (ctx: { column: AppColumn<T> }) => slots.header!({ column: ctx.column })
+      ? (ctx: { column: AppColumn<T> }) => h(Fragment, slots.header!({ column: ctx.column }))
       : (props.header ?? ''),
-    cell: (ctx: { row: { original: T } }) => slots.default?.({ row: ctx.row.original }) ?? '',
+    cell: (ctx: { row: { original: T } }) => slots.default
+      ? h(Fragment, slots.default({ row: ctx.row.original }))
+      : '',
     enableSorting: props.sortable,
     enableGlobalFilter: props.searchable,
     meta: {
       span: props.span,
+      width: props.width,
+      customHeader: !!slots.header,
       headerClass: props.headerClass,
       cellClass: props.cellClass,
       hidden: props.hidden,

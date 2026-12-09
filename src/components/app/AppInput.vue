@@ -1,13 +1,21 @@
 <template>
-  <label :for="uid" :class="attrs.class as any">
+  <label :for="uid" class="flex flex-col gap-1.5 text-[13px] text-fg-2" :class="attrs.class as any">
     <span
-      v-if="label" :class="{
-        'sr-only': srOnlyLabel }"
-      class="block mb-0.5"
+      v-if="label || $slots.label"
+      :class="{ 'sr-only': srOnlyLabel }"
     >
-      {{ label }}
+      <slot name="label">{{ label }}</slot>
     </span>
-    <input :id="uid" v-bind="attrs" v-model="modelValue" class="px-1.5 py-1 bg-gray-800 appearance-none border  placeholder:italic placeholder:text-gray-500 border-gray-700 focus:outline-none focus-within:border-purple-600 hover:border-purple-600 transition-all transition-duration-300 rounded disabled:opacity-75">
+    <span class="flex gap-2">
+      <input
+        :id="uid"
+        v-bind="inputAttrs"
+        v-model="modelValue"
+        class="flex-1 min-w-0 bg-bg border border-field rounded-lg px-2.5 py-2 text-sm text-fg outline-none placeholder:text-faint focus:border-accent disabled:opacity-60"
+        :class="{ 'font-mono text-[13px]': mono }"
+      >
+      <slot name="trailing" />
+    </span>
   </label>
 </template>
 
@@ -20,12 +28,19 @@ defineOptions({
 defineProps<{
   label?: string
   srOnlyLabel?: boolean
+  /** Monospace text, for paths and file names. */
+  mono?: boolean
 }>()
 
 // V-Model(s)
-const modelValue = defineModel()
+const modelValue = defineModel<any>()
 
 // Non-reactive state
 const uid = useId()
 const attrs = useAttrs()
+
+const inputAttrs = computed(() => {
+  const { class: _class, ...rest } = attrs
+  return rest
+})
 </script>

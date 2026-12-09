@@ -1,15 +1,99 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
 @import 'tailwindcss';
 
 @theme {
-  --color-ghost-white: #f8f8ff;
-  --color-custom-dark-gray: #0d1117;
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Surfaces */
+  --color-bg: #0b0d11;
+  --color-rail: #0f1217;
+  --color-topbar: #0e1116;
+  --color-table: #0d1015;
+  --color-table-head: #10141a;
+  --color-table-filter: #0e1217;
+  --color-panel: #151922;
+  --color-menu: #171b24;
+  --color-row-hover: #12161d;
+  --color-hover: #1c212b;
+  --color-chip: #12161d;
+
+  /* Borders */
+  --color-line: #1e232c;
+  --color-line-2: #252b36;
+  --color-line-3: #2e3542;
+  --color-line-dashed: #3a4252;
+  --color-field: #2a303c;
+  --color-row-line: #171b22;
+
+  /* Text */
+  --color-fg: #e6e8ec;
+  --color-fg-2: #b7bec8;
+  --color-muted: #98a1ae;
+  --color-muted-2: #8a93a1;
+  --color-faint: #7d8592;
+  --color-handle: #6b7380;
+
+  /* Accent */
+  --color-accent: #7c3aed;
+  --color-accent-edge: #5b21b6;
+  --color-accent-fg: #b4a0ff;
+  --color-accent-soft: #c4b5fd;
+  --color-accent-pale: #ddd6fe;
+  --color-focus: #a78bfa;
+  --color-accent-bg: #231d3a;
+  --color-accent-sel: #1e1933;
+  --color-row-sel: #19162b;
+  --color-accent-line: #4c3a86;
+  --color-accent-busy: #2b2147;
+
+  /* Status */
+  --color-ok: #34d399;
+  --color-ok-fg: #6ee7b7;
+  --color-ok-soft: #9fd8bf;
+  --color-ok-bg: #0f2119;
+  --color-ok-line: #1f4d3a;
+  --color-danger: #f87171;
+  --color-danger-fg: #fca5a5;
+  --color-danger-line: #4a2525;
+  --color-danger-solid: #b91c1c;
+  --color-danger-bg: #2a1414;
+
+  /* Game chip */
+  --color-game-bg: #3b1f14;
+  --color-game-fg: #f3b48a;
+
+  --shadow-menu: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.6);
+  --shadow-bar: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
+html,
 body {
-  background-color: var(--color-custom-dark-gray);
-  color: var(--color-ghost-white);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  accent-color: var(--color-accent);
+  color-scheme: dark;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+button:not(:disabled),
+[role='button']:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 /* Reka UI state animations (Reka waits for animationend before unmounting) */

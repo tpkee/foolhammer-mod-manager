@@ -1,34 +1,39 @@
 <template>
   <DropdownMenuRoot v-model:open="isOpen">
     <DropdownMenuTrigger as-child>
-      <app-button variant="secondary" class="cursor-pointer flex items-center justify-center">
-        <span class="sr-only">
-          Toggle dropdown
-        </span>
-
-        <IconMiOptionsVertical class="size-6" />
-      </app-button>
+      <slot name="trigger" :is-open="isOpen">
+        <button
+          type="button"
+          class="size-[30px] grid place-items-center rounded-[7px] text-muted-2 hover:bg-hover data-[state=open]:bg-hover"
+          :aria-label="label"
+        >
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+        </button>
+      </slot>
     </DropdownMenuTrigger>
 
     <DropdownMenuPortal>
       <DropdownMenuContent
-        class="z-50 w-48 bg-gray-800 rounded shadow-lg border-gray-700 border animate-fade focus:outline-none"
-        :side-offset="8"
-        align="start"
+        class="z-50 min-w-[220px] p-1.5 bg-menu rounded-[10px] shadow-menu border border-line-3 text-[13px] animate-fade focus:outline-none"
+        :side-offset="4"
+        :align="align"
         :collision-padding="4"
         @close-auto-focus="onCloseAutoFocus"
       >
-        <DropdownMenuItem
-          v-for="(option, index) in getOpts"
-          :key="index"
-          class="w-full p-2 text-sm text-left cursor-pointer flex items-center gap-2 outline-none data-highlighted:bg-gray-700 data-disabled:opacity-50 data-disabled:cursor-not-allowed"
-          :disabled="loadingIndex !== null"
-          @select="onSelect($event, index, option.callback)"
-        >
-          <app-spinner v-if="loadingIndex === index" class="size-4 animate-spin" />
-          <component :is="option.icon" v-else-if="option.icon" class="size-4" />
-          {{ option.label }}
-        </DropdownMenuItem>
+        <template v-for="(option, index) in getOpts" :key="index">
+          <DropdownMenuSeparator v-if="option.separator" class="h-px bg-line-2 my-1.5 mx-1" />
+          <DropdownMenuItem
+            v-else
+            class="w-full px-2.5 py-[7px] rounded-md text-left cursor-pointer flex items-center gap-2 outline-none data-highlighted:bg-hover data-disabled:opacity-45 data-disabled:cursor-not-allowed"
+            :class="{ 'text-danger-fg': option.danger }"
+            :disabled="loadingIndex !== null || option.disabled"
+            @select="onSelect($event, index, option.callback)"
+          >
+            <app-spinner v-if="loadingIndex === index" class="size-4 animate-spin" />
+            <component :is="option.icon" v-else-if="option.icon" class="size-4" />
+            {{ option.label }}
+          </DropdownMenuItem>
+        </template>
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </DropdownMenuRoot>
@@ -37,15 +42,27 @@
 <script lang="ts" setup>
 import type { FunctionalComponent, SVGAttributes } from 'vue'
 
+export interface AppOption {
+  icon?: FunctionalComponent<SVGAttributes>
+  label: string
+  callback?: () => void | Promise<void>
+  hide?: boolean
+  danger?: boolean
+  disabled?: boolean
+  /** Renders a divider instead of an item. */
+  separator?: boolean
+}
+
 // Props
-const props = defineProps<{
-  options: {
-    icon?: FunctionalComponent<SVGAttributes>
-    label: string
-    callback?: () => void | Promise<void>
-    hide?: boolean
-  }[]
-}>()
+const props = withDefaults(defineProps<{
+  options: AppOption[]
+  /** Accessible name of the default trigger. */
+  label?: string
+  align?: 'start' | 'center' | 'end'
+}>(), {
+  label: 'Actions',
+  align: 'end',
+})
 
 // Reactive state
 const isOpen = ref(false)

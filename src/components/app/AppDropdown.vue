@@ -1,14 +1,14 @@
 <template>
   <PopoverRoot v-model:open="isOpen">
-    <PopoverAnchor ref="anchor" class="relative inline-block">
+    <PopoverAnchor ref="anchor" class="relative inline-flex">
       <slot name="trigger" :toggle="toggle" :is-open="isOpen" />
     </PopoverAnchor>
 
     <PopoverPortal>
       <PopoverContent
-        class="z-50 bg-gray-800 rounded shadow-lg border-gray-700 border animate-fade focus:outline-none"
+        class="z-50 bg-menu rounded-xl shadow-menu border border-line-3 animate-fade focus:outline-none"
         :side-offset="offset"
-        align="start"
+        :align="align"
         side="bottom"
         :collision-padding="4"
         @interact-outside="onInteractOutside"
@@ -25,8 +25,10 @@ const props = withDefaults(defineProps<{
   /** Offset in pixels from the trigger */
   offset?: number
   disabled?: boolean
+  align?: 'start' | 'center' | 'end'
 }>(), {
-  offset: 8,
+  offset: 6,
+  align: 'start',
 })
 
 // Refs

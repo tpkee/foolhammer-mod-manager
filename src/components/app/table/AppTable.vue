@@ -1,18 +1,22 @@
 <template>
-  <div class="border overflow-hidden rounded border-gray-700 overflow-x-auto md:overflow-x-hidden">
+  <div class="border border-line rounded-xl bg-table overflow-x-auto">
     <!-- <app-table-column> children: render nothing, only register their column -->
     <slot />
 
-    <table class="table-fixed border-collapse text-left w-[400%] sm:w-[125%] md:w-full">
+    <table class="table-fixed border-collapse text-left w-full min-w-[720px]">
       <colgroup>
         <col
           v-for="column in visibleColumns"
           :key="column.id"
-          :style="{ width: `${((column.columnDef.meta?.span ?? 1) / totalSpan) * 100}%` }"
+          :style="{ width: getColumnWidth(column) }"
         >
       </colgroup>
 
-      <table-head :table="table" />
+      <table-head :table="table">
+        <template v-if="$slots.filters" #filters>
+          <slot name="filters" />
+        </template>
+      </table-head>
 
       <transition mode="out-in">
         <table-skeleton
@@ -28,7 +32,7 @@
             </slot>
           </template>
           <tr v-if="!rows.length">
-            <td :colspan="visibleColumns.length" class="p-2.5 text-center text-sm text-gray-400">
+            <td :colspan="visibleColumns.length" class="px-5 py-10 text-center text-muted">
               <slot name="empty">
                 No results
               </slot>
@@ -63,6 +67,8 @@ defineSlots<{
   /** `<app-table-column>` declarations. */
   default?: () => any
   row?: (props: { row: AppRow<T>, index: number }) => any
+  /** Cells of an extra header row (one `<th>` per visible column). */
+  filters?: () => any
   empty?: () => any
 }>()
 
@@ -114,6 +120,14 @@ provideAppTable({
 
 const visibleColumns = computed(() => table.getVisibleLeafColumns())
 const totalSpan = computed(() => visibleColumns.value.reduce((acc, col) => acc + (col.columnDef.meta?.span ?? 1), 0))
+const hasFixedWidths = computed(() => visibleColumns.value.some(col => col.columnDef.meta?.width))
+
+function getColumnWidth(column: (typeof visibleColumns.value)[number]) {
+  const meta = column.columnDef.meta
+  if (hasFixedWidths.value)
+    return meta?.width
+  return `${((meta?.span ?? 1) / totalSpan.value) * 100}%`
+}
 const rows = computed(() => table.getRowModel().rows)
 
 defineExpose({ table })

@@ -1,24 +1,26 @@
 <template>
-  <div class="flex items-center gap-1.5" :class="attrs.class as any">
+  <div class="flex items-center gap-2.5" :class="attrs.class as any">
     <CheckboxRoot
       :id="uid"
       v-bind="rootAttrs"
       :model-value="isChecked"
-      class="size-3.5 shrink-0 flex items-center justify-center rounded-xs border border-gray-700 bg-gray-800 cursor-pointer data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-purple-500"
+      class="size-4 shrink-0 flex items-center justify-center rounded-[4px] border border-[#5A6272] bg-bg cursor-pointer data-[state=checked]:bg-accent data-[state=checked]:border-accent data-[state=indeterminate]:bg-accent data-[state=indeterminate]:border-accent disabled:opacity-45 disabled:cursor-not-allowed"
       @update:model-value="onCheckedChange"
     >
       <CheckboxIndicator>
-        <IconMiCheck class="size-3 text-white" />
+        <IconMiCheck class="size-3.5 text-white" />
       </CheckboxIndicator>
     </CheckboxRoot>
 
     <Label
-      v-if="label"
+      v-if="label || $slots.label"
       :for="uid"
       class="cursor-pointer"
-      :class="{ 'sr-only': srOnlyLabel }"
+      :class="{ 'sr-only': srOnlyLabel, 'flex-1 flex items-center gap-2 min-w-0': $slots.label }"
     >
-      {{ label }}
+      <slot name="label">
+        {{ label }}
+      </slot>
     </Label>
   </div>
 </template>
