@@ -2,35 +2,55 @@
   <div class="space-y-2.5">
     <app-input v-model="search" placeholder="Search..." type="search" class="w-full block" label="Search" />
 
-    <app-table :columns="columns" :list="filteredProfiles">
-      <template #default="{ columns: cols }">
-        <div class="relative overflow-y-auto">
-          <div
-            v-for="(data, index) of filteredProfiles"
-            :key="index"
-            class="group"
-          >
-            <item-profile
-              v-model="gameStore.selectedProfile"
-              :profile="data"
-              :is-active="data.id === gameStore.selectedProfile"
-              :game-id="gameId"
-              :columns="cols"
-            />
-            <div class="h-px mx-2.5 bg-gray-800 group-last:bg-transparent select-none" :aria-hidden="true" />
-          </div>
-        </div>
+    <app-table
+      v-model:global-filter="search"
+      :data="profiles"
+      :get-row-id="getRowId"
+    >
+      <app-table-column id="select" :span="1" />
+      <app-table-column
+        id="name"
+        header="Name"
+        accessor="name"
+        sort-fn="alphanumeric"
+        sortable
+        searchable
+        :span="3"
+      />
+      <app-table-column
+        id="activeMods"
+        header="Active Mods"
+        :accessor="countActiveMods"
+        sortable
+        :span="3"
+      />
+      <app-table-column
+        id="groups"
+        header="Groups"
+        :accessor="countGroups"
+        sortable
+        :span="2"
+      />
+      <app-table-column id="actions" :span="1" cell-class="text-right" />
+
+      <template #row="{ row }">
+        <item-profile
+          v-model="gameStore.selectedProfile"
+          :row="row"
+          :profile="row.original"
+          :is-active="row.original.id === gameStore.selectedProfile"
+          :game-id="gameId"
+        />
       </template>
     </app-table>
   </div>
 </template>
 
 <script lang="ts" setup>
-import type { AppTableColumn } from '~/types/common/AppTable'
 import type { ProfileResponseDto } from '~/types/dto/profiles'
 
 // Props
-const props = defineProps<{
+defineProps<{
   profiles: ProfileResponseDto[]
   gameId: string
 }>()
@@ -38,26 +58,19 @@ const props = defineProps<{
 // Stores
 const gameStore = useGameStore()
 
-// Non-reactive state
-const columns: AppTableColumn[] = [
-  { key: 'select', label: '', span: 1 },
-  { key: 'name', label: 'Name', span: 3 },
-  { key: 'activeMods', label: 'Active Mods', span: 3 },
-  { key: 'groups', label: 'Groups', span: 2 },
-  {
-    key: 'actions',
-    label: '',
-    span: 1,
-    cellClass: 'justify-self-end',
-  },
-]
-
 // Reactive state
 const search = ref('')
 
-// Computed
-const filteredProfiles = computed(() => {
-  const q = search.value.toLowerCase()
-  return props.profiles.filter(p => p?.name?.toLowerCase().includes(q))
-})
+// Functions
+function getRowId(profile: ProfileResponseDto, index: number) {
+  return profile.id ?? String(index)
+}
+
+function countActiveMods(profile: ProfileResponseDto) {
+  return profile.mods?.filter(m => m?.enabled).length ?? 0
+}
+
+function countGroups(profile: ProfileResponseDto) {
+  return profile.groups?.length ?? 0
+}
 </script>

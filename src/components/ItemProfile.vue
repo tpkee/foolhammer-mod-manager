@@ -1,6 +1,6 @@
 <!-- eslint-disable vue-a11y/no-static-element-interactions -->
 <template>
-  <table-row :columns="columns">
+  <table-row :row="row">
     <template #select>
       <div class="flex justify-center">
         <app-radio
@@ -54,8 +54,8 @@
 </template>
 
 <script lang="ts" setup>
-import type { AppTableColumn } from '~/types/common/AppTable'
 import type { ProfileResponseDto } from '~/types/dto/profiles'
+import type { AppRow } from '~/utils/table'
 
 import IconMiDelete from '~icons/mi/delete'
 import IconMiEdit from '~icons/mi/edit'
@@ -64,7 +64,7 @@ import IconMiHeart from '~icons/mi/heart'
 import IconMiLayers from '~icons/mi/layers'
 
 interface Props {
-  columns: AppTableColumn[]
+  row: AppRow<ProfileResponseDto>
   profile: ProfileResponseDto
   isActive: boolean
   gameId: string
