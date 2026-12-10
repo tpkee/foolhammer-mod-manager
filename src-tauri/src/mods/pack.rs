@@ -7,7 +7,21 @@ use rpfm_lib::{
 use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
+    sync::{LazyLock, Mutex, PoisonError},
+    time::SystemTime,
 };
+
+/// Dependencies read from each pack, reused while the file's size and modification time
+/// stay the same. Opening every pack is the expensive part of a mod scan, and scans run on
+/// every refresh.
+static DEPENDENCY_CACHE: LazyLock<Mutex<HashMap<PathBuf, CachedDependencies>>> =
+    LazyLock::new(Default::default);
+
+struct CachedDependencies {
+    modified: Option<SystemTime>,
+    len: u64,
+    dependencies: Vec<(bool, String)>,
+}
 
 #[derive(Debug, Clone)]
 pub struct ModPack {
@@ -34,7 +48,7 @@ impl ModPack {
             .map(|t| (chrono::DateTime::<chrono::Utc>::from(t)).to_rfc3339());
 
         // read dependencies now (silent failure returns empty vec)
-        let dependencies = Self::get_dependencies(game_id, path);
+        let dependencies = Self::cached_dependencies(game_id, path, &metadata);
 
         Self {
             name,
@@ -44,6 +58,40 @@ impl ModPack {
             from_steam_workshop,
             dependencies,
         }
+    }
+
+    fn cached_dependencies(
+        game_id: SupportedGames,
+        path: &PathBuf,
+        metadata: &std::fs::Metadata,
+    ) -> Vec<(bool, String)> {
+        let modified = metadata.modified().ok();
+        let len = metadata.len();
+
+        if let Some(cached) = DEPENDENCY_CACHE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(path)
+            && cached.modified == modified
+            && cached.len == len
+        {
+            return cached.dependencies.clone();
+        }
+
+        // Parse without holding the lock, so scans don't wait on each other.
+        let dependencies = Self::get_dependencies(game_id, path);
+        DEPENDENCY_CACHE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(
+                path.clone(),
+                CachedDependencies {
+                    modified,
+                    len,
+                    dependencies: dependencies.clone(),
+                },
+            );
+        dependencies
     }
 
     fn get_dependencies(game_id: SupportedGames, path: &PathBuf) -> Vec<(bool, String)> {
@@ -212,6 +260,13 @@ impl ModPack {
         if let Some(workshop_mods) = workshop_mods {
             mods.extend(workshop_mods);
         }
+
+        // Forget packs that are gone, so the cache doesn't grow with every removed mod.
+        let current: HashSet<&PathBuf> = mods.iter().map(|m| &m.path).collect();
+        DEPENDENCY_CACHE
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|path, _| current.contains(path));
 
         mods
     }
