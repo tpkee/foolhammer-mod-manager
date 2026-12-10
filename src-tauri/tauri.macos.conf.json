@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "macOS": {
+      "files": {
+        "MacOS/libsteam_api.dylib": "libs/libsteam_api.dylib"
+      }
+    }
+  }
+}
