@@ -13,14 +13,14 @@
       <h2 class="m-0 text-base font-semibold">
         {{ $t('settings.steam.title') }}
       </h2>
-      <app-input v-model="steam.steamPath" :label="$t('settings.steam.folder')" mono @change="saveSteam">
+      <app-input v-model="steam.steamPath" :label="$t('settings.steam.folder')" :placeholder="settingsStore.settings?.detectedSteamPath ?? $t('settings.steam.notDetected')" mono @change="saveSteam">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(steam, 'steamPath', saveSteam)">
             {{ $t('common.browse') }}
           </app-button>
         </template>
       </app-input>
-      <app-input v-model="steam.steamLibraryPath" :label="$t('settings.steam.library')" mono @change="saveSteam">
+      <app-input v-model="steam.steamLibraryPath" :label="$t('settings.steam.library')" :placeholder="settingsStore.settings?.detectedSteamLibraryPath ?? $t('settings.steam.notDetected')" mono @change="saveSteam">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(steam, 'steamLibraryPath', saveSteam)">
             {{ $t('common.browse') }}
