@@ -177,7 +177,8 @@
     "steam": {
       "title": "Steam",
       "folder": "Steam folder",
-      "library": "Steam library"
+      "library": "Steam library",
+      "notDetected": "Not detected — pick a folder"
     },
     "game": {
       "default": "Default game",
