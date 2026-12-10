@@ -28,9 +28,7 @@ pub async fn set_default_game(
         .save()
         .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
-    app_handle
-        .emit(AppEvent::UpdateUserSettings.into(), ())
-        .expect("Failed to emit update_user_settings event");
+    notify_settings_changed(&app_handle);
 
     Ok(())
 }
@@ -47,9 +45,7 @@ pub async fn set_invert_mod_names(
         .save()
         .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
-    app_handle
-        .emit(AppEvent::UpdateUserSettings.into(), ())
-        .expect("Failed to emit update_user_settings event");
+    notify_settings_changed(&app_handle);
 
     Ok(())
 }
@@ -109,9 +105,7 @@ pub async fn update_settings(
         .save()
         .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
-    app_handle
-        .emit(AppEvent::UpdateUserSettings.into(), ())
-        .expect("Failed to emit update_user_settings event");
+    notify_settings_changed(&app_handle);
 
     Ok(())
 }
@@ -122,4 +116,12 @@ pub fn get_log_directory(app: tauri::AppHandle) -> Result<String, String> {
         .app_log_dir()
         .map(|p| p.display().to_string())
         .map_err(|e| e.to_string())
+}
+
+/// Tell the frontend to reload the settings. The change is already saved, so a failed
+/// emit is only logged.
+fn notify_settings_changed(app_handle: &tauri::AppHandle) {
+    if let Err(e) = app_handle.emit(AppEvent::UpdateUserSettings.into(), ()) {
+        log::error!("Failed to emit update_user_settings: {e}");
+    }
 }
