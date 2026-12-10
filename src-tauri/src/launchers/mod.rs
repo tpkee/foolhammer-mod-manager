@@ -43,8 +43,9 @@ pub(crate) fn process_running(name: &str) -> bool {
     processes().is_ok_and(|sys| sys.processes_by_name(name.as_ref()).next().is_some())
 }
 
-/// Kill the game a launcher started, by the process name it tracks in `running_exe`,
-/// and forget it.
+/// Kill the game a launcher started, by the process name it tracks in `running_exe`.
+/// It's forgotten only once every matching process was killed, so a failed stop can be
+/// retried.
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 pub(crate) fn kill_tracked_game(
     running_exe: &mut Option<&'static str>,
@@ -55,13 +56,20 @@ pub(crate) fn kill_tracked_game(
     };
 
     let sys = processes()?;
-    let mut count = 0;
+    let (mut killed, mut failed) = (0, 0);
     for process in sys.processes_by_name(exe_name.as_ref()) {
-        process.kill();
-        count += 1;
+        if process.kill() {
+            killed += 1;
+        } else {
+            log::warn!("Couldn't kill {} (pid {})", exe_name, process.pid());
+            failed += 1;
+        }
     }
-    log::info!("Killed {} process(es) matching '{}'", count, exe_name);
+    log::info!("Killed {} process(es) matching '{}'", killed, exe_name);
 
+    if failed > 0 {
+        return Err(format!("Couldn't kill {failed} {exe_name} process(es)").into());
+    }
     *running_exe = None;
     Ok(())
 }

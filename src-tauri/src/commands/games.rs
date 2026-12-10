@@ -50,16 +50,29 @@ pub async fn stop_game<'a>(
     log::info!("stop_game requested");
 
     let mut local_state = state.lock().await;
-    local_state.run_id += 1;
-    local_state.set_game_status(&app_handler, GameStatus::Idle);
 
-    let Some(mut runner) = local_state.game_runner.take() else {
-        return Err(AppError::internal("stop_game: no game runner active"));
+    let Some(runner) = local_state.game_runner.as_mut() else {
+        return Err(AppError::conflict(
+            if local_state.game_status == GameStatus::Starting {
+                "The game is still being set up, try again in a moment"
+            } else {
+                "No game is running"
+            },
+        ));
     };
 
-    runner
-        .kill_game()
-        .map_err(|e| AppError::internal(format!("Failed to stop the game: {e}")))?;
+    // Nothing left to kill (it exited and the status watcher hasn't noticed yet).
+    if runner.is_running() || runner.is_launching() {
+        // Keep the runner and status if this fails, so the UI still shows the game and
+        // Stop can be retried.
+        runner
+            .kill_game()
+            .map_err(|e| AppError::internal(format!("Failed to stop the game: {e}")))?;
+    }
+
+    local_state.game_runner = None;
+    local_state.run_id += 1;
+    local_state.set_game_status(&app_handler, GameStatus::Idle);
 
     log::info!("stop_game: game process stopped");
 
@@ -86,21 +99,44 @@ pub async fn start_game<'a>(
         save_name
     );
 
+    // Claim the launch before the slow part, so a second click can't start (and orphan)
+    // another instance.
+    let run_id = {
+        let mut state = state.lock().await;
+        if state.game_status != GameStatus::Idle || state.game_runner.is_some() {
+            return Err(AppError::conflict(
+                "The game is already starting or running",
+            ));
+        }
+        state.run_id += 1;
+        state.set_game_status(&app_handler, GameStatus::Starting);
+        state.run_id
+    };
+
     // Scanning mods, writing used_mods.txt, setting up the launcher (which may download
     // umu-launcher) and starting Steam all block, so they run off the async runtime.
     let app = app_handler.clone();
-    let runner = tauri::async_runtime::spawn_blocking(move || {
+    let launched = tauri::async_runtime::spawn_blocking(move || {
         prepare_and_launch(&app, game_id, profile_id, save_name.as_deref())
     })
     .await
-    .map_err(|e| AppError::internal(format!("start_game task failed: {e}")))??;
+    .map_err(|e| AppError::internal(format!("start_game task failed: {e}")))
+    .and_then(|result| result);
 
     let mut state = state.lock().await;
 
+    let runner = match launched {
+        Ok(runner) => runner,
+        Err(e) => {
+            if state.run_id == run_id {
+                state.set_game_status(&app_handler, GameStatus::Idle);
+            }
+            return Err(e);
+        }
+    };
+
     state.game_runner = Some(runner);
-    state.run_id += 1;
-    state.set_game_status(&app_handler, GameStatus::Starting);
-    watch_game_status(app_handler.clone(), state.run_id);
+    watch_game_status(app_handler.clone(), run_id);
 
     log::info!("start_game: game launched successfully");
 
