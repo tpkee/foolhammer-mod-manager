@@ -228,14 +228,13 @@ impl super::GameManager for LinuxLauncher {
                 .retrieve_wine_pfx_path(game_id)
                 .ok_or("Failed to find wine prefix path")?;
 
-            let proton_version_file = File::open(pfx_path.join("version"));
-            let mut proton_version = String::new();
-
-            std::io::Read::read_to_string(
-                &mut proton_version_file.expect("Couldn't read the proton version file"),
-                &mut proton_version,
-            )
-            .expect("Couldn't parse the proton version file");
+            let version_path = pfx_path.join("version");
+            let proton_version = std::fs::read_to_string(&version_path).map_err(|e| {
+                format!(
+                    "Couldn't read the Proton version from {} (run the game once from Steam to create its prefix): {e}",
+                    version_path.display()
+                )
+            })?;
 
             log::info!("Wine prefix: {}", pfx_path.display());
             log::info!("PROTONPATH={}", proton_version.trim());

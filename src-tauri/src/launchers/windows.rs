@@ -66,7 +66,9 @@ impl super::GameManager for WindowsLauncher {
         log::info!("Spawning game process");
         log::debug!("Running command: {:?}", command);
 
-        let _ = command.spawn(); // do not wait
+        command
+            .spawn()
+            .map_err(|e| format!("Couldn't start the game: {e}"))?;
 
         self.running_exe = Some(game_preset.executable_name);
         Ok(())
