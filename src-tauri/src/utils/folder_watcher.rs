@@ -2,12 +2,12 @@ use notify::{PathOp, RecommendedWatcher, Watcher};
 use std::path::PathBuf;
 
 pub struct FolderWatcher {
-    watcher: RecommendedWatcher,
+    watcher: Option<RecommendedWatcher>,
     paths: Vec<PathBuf>,
 }
 
 impl FolderWatcher {
-    pub fn new(watcher: RecommendedWatcher) -> Self {
+    pub fn new(watcher: Option<RecommendedWatcher>) -> Self {
         Self {
             watcher,
             paths: vec![],
@@ -15,6 +15,9 @@ impl FolderWatcher {
     }
 
     pub fn set_watchers(&mut self, folders: &[PathBuf]) {
+        let Some(watcher) = self.watcher.as_mut() else {
+            return;
+        };
         let mut ops: Vec<PathOp> = Vec::new();
         let mut new_paths: Vec<PathBuf> = Vec::with_capacity(folders.len());
         let old_paths = &self.paths;
@@ -47,7 +50,7 @@ impl FolderWatcher {
 
         // A batch stops at the first failure, so retry whatever was not attempted
         loop {
-            let e = match self.watcher.update_paths(std::mem::take(&mut ops)) {
+            let e = match watcher.update_paths(std::mem::take(&mut ops)) {
                 Ok(()) => break,
                 Err(e) => e,
             };
