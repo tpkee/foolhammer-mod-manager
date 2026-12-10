@@ -92,20 +92,19 @@
       class="mt-auto flex gap-2.5"
       :class="collapsed ? 'flex-col items-center' : 'items-center justify-end px-1.5'"
     >
-      <!-- Tour is not built yet
       <app-tooltip :side="collapsed ? 'right' : 'top'">
         <app-button
           variant="secondary"
           icon
-          aria-label="Take the tour"
+          :aria-label="$t('tour.take')"
+          @click="tour.start()"
         >
           <IconMiCircleHelp class="size-5" />
         </app-button>
         <template #content>
-          Take the tour
+          {{ $t('tour.take') }}
         </template>
       </app-tooltip>
-      -->
 
       <app-tooltip :side="collapsed ? 'right' : 'top'">
         <app-button
@@ -138,6 +137,7 @@ defineProps<{
 
 const gameStore = useGameStore()
 const settingsStore = useSettingsStore()
+const tour = useTourStore()
 const route = useRoute()
 const { t } = useI18n()
 
