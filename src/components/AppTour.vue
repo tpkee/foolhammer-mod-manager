@@ -96,6 +96,7 @@ const PAD = 4
 
 const tour = useTourStore()
 const gameStore = useGameStore()
+const settingsStore = useSettingsStore()
 
 const rect = ref<Nullable<Rect>>(null)
 const nextButton = useTemplateRef<{ $el: HTMLElement }>('nextButton')
@@ -163,9 +164,10 @@ onKeyStroke('Escape', () => {
     tour.end()
 })
 
-// First run: start once a profile is there to show
-watch(() => !!gameStore.getProfile, (hasProfile) => {
-  if (hasProfile && !tour.seen && !tour.active)
+// First run: start once setup is done and a profile is there to show.
+// Never while the setup wizard is up; its Finish starts the tour on a fresh install.
+watch(() => !!gameStore.getProfile && settingsStore.settings?.setupCompleted === true, (ready) => {
+  if (ready && !tour.seen && !tour.active)
     tour.start()
 }, { immediate: true })
 </script>
