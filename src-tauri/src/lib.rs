@@ -63,7 +63,24 @@ pub fn run() {
                 .expect("Failed to build settings store");
 
             app.manage(Mutex::new(default_state));
-            app.manage(db::Db::open_for_app(app_handle).expect("Failed to open the database"));
+            match db::Db::open_for_app(app_handle) {
+                Ok(db) => {
+                    app.manage(db);
+                }
+                Err(_) => {
+                    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                    let path = utils::path::generate_store_path(app_handle, "foolhammer.db");
+                    let exit_handle = app_handle.clone();
+                    app.dialog()
+                        .message(format!(
+                            "Foolhammer could not open its database at\n{}\n\nCheck that the folder is writable, or move the file aside to start fresh. Details are in the log.",
+                            path.display()
+                        ))
+                        .title("Database error")
+                        .kind(MessageDialogKind::Error)
+                        .show(move |_| exit_handle.exit(1));
+                }
+            }
 
             Ok(())
         })
