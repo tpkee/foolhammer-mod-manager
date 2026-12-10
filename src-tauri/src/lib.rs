@@ -2,6 +2,7 @@ use tauri::{Manager, async_runtime::Mutex};
 use tauri_plugin_log::{Target, TargetKind};
 
 pub mod commands;
+pub mod db;
 pub mod defaults;
 pub mod dto;
 pub mod events;
@@ -62,6 +63,7 @@ pub fn run() {
                 .expect("Failed to build settings store");
 
             app.manage(Mutex::new(default_state));
+            app.manage(db::Db::open_for_app(app_handle).expect("Failed to open the database"));
 
             Ok(())
         })
