@@ -1,6 +1,11 @@
 use crate::{events::AppEvent, launchers::GameManager, utils::folder_watcher};
 use notify::Event;
+use std::{sync::mpsc, time::Duration};
 use tauri::{AppHandle, Emitter, async_runtime::Mutex};
+
+/// Folder events are batched until the watched folders have been quiet this long, so a
+/// burst (Steam updating a mod, the game writing a save) causes one refresh, not dozens.
+const REFRESH_DEBOUNCE: Duration = Duration::from_millis(750);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -22,7 +27,8 @@ pub type AppState<'a> = tauri::State<'a, Mutex<State>>;
 
 impl State {
     pub fn new(app_handle: AppHandle) -> Self {
-        let watcher = notify::recommended_watcher(move |event| watcher_sentry(event, &app_handle))
+        let refresh = spawn_refresh_debouncer(app_handle);
+        let watcher = notify::recommended_watcher(move |event| watcher_sentry(event, &refresh))
             .expect("Failed to create watcher for State");
 
         log::info!("Folder watcher created successfully");
@@ -46,11 +52,12 @@ impl State {
     }
 }
 
-fn watcher_sentry(event: Result<Event, notify::Error>, app_handle: &AppHandle) {
+fn watcher_sentry(event: Result<Event, notify::Error>, refresh: &mpsc::Sender<Event>) {
     match event {
         Ok(e) => match e.kind {
             notify::EventKind::Create(_) | notify::EventKind::Remove(_) => {
-                folders_governor(e, app_handle);
+                // The debouncer thread only ends with the process, so a failed send is moot.
+                let _ = refresh.send(e);
             }
             _ => {}
         },
@@ -60,13 +67,35 @@ fn watcher_sentry(event: Result<Event, notify::Error>, app_handle: &AppHandle) {
     }
 }
 
-fn folders_governor(event: Event, app_handle: &AppHandle) {
-    log::info!(
-        "Folder event detected (kind={:?}, paths={:?})",
-        event.kind,
-        event.paths
-    );
-    app_handle
-        .emit(AppEvent::RefreshGame.into(), ())
-        .expect("It wasn't possible to emit the event");
+/// Collect folder events and emit a single `refresh_game` once they stop coming in.
+fn spawn_refresh_debouncer(app_handle: AppHandle) -> mpsc::Sender<Event> {
+    let (sender, receiver) = mpsc::channel::<Event>();
+
+    std::thread::spawn(move || {
+        // Wait for the first event of a burst...
+        while let Ok(first) = receiver.recv() {
+            let mut count = 1;
+            log::info!(
+                "Folder event detected (kind={:?}, paths={:?})",
+                first.kind,
+                first.paths
+            );
+
+            // ...then swallow the rest until the folders go quiet.
+            loop {
+                match receiver.recv_timeout(REFRESH_DEBOUNCE) {
+                    Ok(_) => count += 1,
+                    Err(mpsc::RecvTimeoutError::Timeout) => break,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                }
+            }
+
+            log::info!("Refreshing the game after {} folder event(s)", count);
+            if let Err(e) = app_handle.emit(AppEvent::RefreshGame.into(), ()) {
+                log::error!("Failed to emit refresh_game: {:?}", e);
+            }
+        }
+    });
+
+    sender
 }
