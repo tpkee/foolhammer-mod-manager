@@ -14,7 +14,7 @@ pub(crate) struct WindowsLauncher {
 }
 
 impl WindowsLauncher {
-    pub async fn new(app_handler: &tauri::AppHandle) -> Self {
+    pub fn new(app_handler: &tauri::AppHandle) -> Self {
         let command = Command::new("cmd");
         let steam_config = SteamConfig::from_app_handle(app_handler).unwrap_or_default();
 

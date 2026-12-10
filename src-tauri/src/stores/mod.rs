@@ -1,7 +1,7 @@
 pub mod games;
 pub mod settings;
 
-use crate::utils::ErrorCode;
+use crate::utils::AppError;
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -22,16 +22,14 @@ pub(crate) trait StoreDocument: Serialize + DeserializeOwned {
     }
 
     /// Read the struct from the store's current entries.
-    fn read(store: &PluginStore) -> Result<Self, ErrorCode> {
+    fn read(store: &PluginStore) -> Result<Self, AppError> {
         Self::from_map(&store.entries().into_iter().collect())
     }
 
     /// Deserialize from entries, borrowing them instead of consuming them.
-    fn from_map(entries: &Map<String, Value>) -> Result<Self, ErrorCode> {
-        Self::deserialize(entries).map_err(|e| {
-            log::error!("Failed to read store document: {:?}", e);
-            ErrorCode::InternalError
-        })
+    fn from_map(entries: &Map<String, Value>) -> Result<Self, AppError> {
+        Self::deserialize(entries)
+            .map_err(|e| AppError::internal(format!("Failed to read store document: {e}")))
     }
 
     /// Write back only the top-level entries that differ from `before`.
@@ -40,9 +38,12 @@ pub(crate) trait StoreDocument: Serialize + DeserializeOwned {
         &self,
         store: &PluginStore,
         before: &Map<String, Value>,
-    ) -> Result<bool, ErrorCode> {
+    ) -> Result<bool, AppError> {
         let mut changed = false;
-        for (key, value) in self.to_map().or(Err(ErrorCode::InternalError))? {
+        let entries = self
+            .to_map()
+            .map_err(|e| AppError::internal(format!("Failed to serialize store document: {e}")))?;
+        for (key, value) in entries {
             if before.get(&key) != Some(&value) {
                 store.set(key, value);
                 changed = true;

@@ -3,14 +3,14 @@ use crate::events::AppEvent;
 use crate::stores::StoreDocument;
 use crate::stores::settings::{SettingsKey, SettingsStore};
 use crate::supported_games::SupportedGames;
-use crate::utils::ErrorCode;
+use crate::utils::AppError;
 use tauri::Emitter;
 use tauri::Manager;
 
 #[tauri::command]
 pub async fn get_user_settings(
     app_handle: tauri::AppHandle,
-) -> Result<UserSettingsResponseDto, ErrorCode> {
+) -> Result<UserSettingsResponseDto, AppError> {
     let store = SettingsStore::get_store(&app_handle)?;
     let settings = SettingsStore::read(&store)?;
     Ok(UserSettingsResponseDto::from(&settings))
@@ -20,14 +20,13 @@ pub async fn get_user_settings(
 pub async fn set_default_game(
     app_handle: tauri::AppHandle,
     game_id: SupportedGames,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let store = SettingsStore::get_store(&app_handle)?;
 
     store.set(SettingsKey::DefaultGame, serde_json::json!(game_id));
-    store.save().map_err(|e| {
-        log::error!("Failed to save settings store: {:?}", e);
-        ErrorCode::InternalError
-    })?;
+    store
+        .save()
+        .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
     app_handle
         .emit(AppEvent::UpdateUserSettings.into(), ())
@@ -40,14 +39,13 @@ pub async fn set_default_game(
 pub async fn set_invert_mod_names(
     app_handle: tauri::AppHandle,
     invert: bool,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let store = SettingsStore::get_store(&app_handle)?;
 
     store.set(SettingsKey::InvertModNames, serde_json::json!(invert));
-    store.save().map_err(|e| {
-        log::error!("Failed to save settings store: {:?}", e);
-        ErrorCode::InternalError
-    })?;
+    store
+        .save()
+        .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
     app_handle
         .emit(AppEvent::UpdateUserSettings.into(), ())
@@ -57,27 +55,25 @@ pub async fn set_invert_mod_names(
 }
 
 #[tauri::command]
-pub async fn set_setup_step(app_handle: tauri::AppHandle, step: u8) -> Result<(), ErrorCode> {
+pub async fn set_setup_step(app_handle: tauri::AppHandle, step: u8) -> Result<(), AppError> {
     let store = SettingsStore::get_store(&app_handle)?;
 
     store.set(SettingsKey::SetupStep, serde_json::json!(step));
-    store.save().map_err(|e| {
-        log::error!("Failed to save settings store: {:?}", e);
-        ErrorCode::InternalError
-    })?;
+    store
+        .save()
+        .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
     Ok(())
 }
 
 #[tauri::command]
-pub async fn complete_setup(app_handle: tauri::AppHandle) -> Result<(), ErrorCode> {
+pub async fn complete_setup(app_handle: tauri::AppHandle) -> Result<(), AppError> {
     let store = SettingsStore::get_store(&app_handle)?;
 
     store.set(SettingsKey::SetupCompleted, serde_json::json!(true));
-    store.save().map_err(|e| {
-        log::error!("Failed to save settings store: {:?}", e);
-        ErrorCode::InternalError
-    })?;
+    store
+        .save()
+        .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
     app_handle
         .emit(AppEvent::UpdateUserSettings.into(), ())
@@ -90,7 +86,7 @@ pub async fn complete_setup(app_handle: tauri::AppHandle) -> Result<(), ErrorCod
 pub async fn update_settings(
     app_handle: tauri::AppHandle,
     payload: UpdateUserSettingsDto,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     log::info!(
         "update_settings: steam_path={:?}, steam_library_path={:?}",
         payload.steam_path,
@@ -101,16 +97,17 @@ pub async fn update_settings(
 
     store.set(
         SettingsKey::SteamPath,
-        serde_json::to_value(payload.steam_path).map_err(|_| ErrorCode::InternalError)?,
+        serde_json::to_value(payload.steam_path)
+            .map_err(|e| AppError::internal(format!("Invalid Steam path: {e}")))?,
     );
     store.set(
         SettingsKey::SteamLibraryPath,
-        serde_json::to_value(payload.steam_library_path).map_err(|_| ErrorCode::InternalError)?,
+        serde_json::to_value(payload.steam_library_path)
+            .map_err(|e| AppError::internal(format!("Invalid Steam library path: {e}")))?,
     );
-    store.save().map_err(|e| {
-        log::error!("Failed to save settings store: {:?}", e);
-        ErrorCode::InternalError
-    })?;
+    store
+        .save()
+        .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
     app_handle
         .emit(AppEvent::UpdateUserSettings.into(), ())

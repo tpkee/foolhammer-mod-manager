@@ -27,9 +27,8 @@ pub(crate) struct LinuxLauncher {
 }
 
 impl LinuxLauncher {
-    pub async fn new(app_handler: &tauri::AppHandle) -> Result<Self, String> {
+    pub fn new(app_handler: &tauri::AppHandle) -> Result<Self, String> {
         let launcher_path = Self::update_or_install(app_handler)
-            .await
             .map_err(|e| format!("Failed to update or install umu-launcher: {e}"))?;
 
         let command = Command::new("python");
@@ -49,13 +48,13 @@ impl LinuxLauncher {
     }
 
     // returns the path of the executable itself
-    async fn update_or_install(app_handler: &tauri::AppHandle) -> Result<PathBuf, Box<dyn Error>> {
+    fn update_or_install(app_handler: &tauri::AppHandle) -> Result<PathBuf, Box<dyn Error>> {
         let launcher_dir = Self::get_launcher_base_path(app_handler)?;
         let runner_path = launcher_dir.join("umu/umu-run");
         let version_file_path = launcher_dir.join("version");
         let installed = runner_path.exists() && version_file_path.exists();
 
-        match Self::update(app_handler, &launcher_dir, &version_file_path).await {
+        match Self::update(app_handler, &launcher_dir, &version_file_path) {
             Ok(()) => Ok(runner_path),
             // The update needs the network (and GitHub's rate limit allowing it). If it
             // fails but umu is already installed, launch with the installed copy.
@@ -71,12 +70,12 @@ impl LinuxLauncher {
     }
 
     /// Install the latest umu-launcher release, unless the installed one is current.
-    async fn update(
+    fn update(
         app_handler: &tauri::AppHandle,
         launcher_dir: &Path,
         version_file_path: &Path,
     ) -> Result<(), Box<dyn Error>> {
-        let launcher = Self::get_runner_release().await?;
+        let launcher = Self::get_runner_release()?;
 
         if let Ok(current_version) = std::fs::read_to_string(version_file_path) {
             let current_version_date =
@@ -101,7 +100,7 @@ impl LinuxLauncher {
             launcher.release_date
         );
 
-        let mut res = utils::download(app_handler, &launcher.url, "linux-runner").await?;
+        let mut res = utils::download(app_handler, &launcher.url, "linux-runner")?;
         let archive = res
             .body_mut()
             .with_config()
@@ -137,7 +136,7 @@ impl LinuxLauncher {
         Ok(())
     }
 
-    async fn get_runner_release() -> Result<LauncherRelease, Box<dyn Error>> {
+    fn get_runner_release() -> Result<LauncherRelease, Box<dyn Error>> {
         let res = ureq::get(
             "https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest",
         )
