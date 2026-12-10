@@ -1,5 +1,6 @@
 use crate::dto::settings::{UpdateUserSettingsDto, UserSettingsResponseDto};
 use crate::events::AppEvent;
+use crate::stores::StoreDocument;
 use crate::stores::settings::{SettingsKey, SettingsStore};
 use crate::supported_games::SupportedGames;
 use crate::utils::ErrorCode;
@@ -11,7 +12,7 @@ pub async fn get_user_settings(
     app_handle: tauri::AppHandle,
 ) -> Result<UserSettingsResponseDto, ErrorCode> {
     let store = SettingsStore::get_store(&app_handle)?;
-    let settings = SettingsStore::from_entries(store.entries())?;
+    let settings = SettingsStore::read(&store)?;
     Ok(UserSettingsResponseDto::from(&settings))
 }
 
