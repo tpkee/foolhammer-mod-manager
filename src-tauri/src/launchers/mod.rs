@@ -42,19 +42,21 @@ pub(crate) async fn create(
     app_handle: &tauri::AppHandle,
     game_id: SupportedGames,
     game_path: &Path,
-) -> Box<dyn GameManager> {
+) -> Result<Box<dyn GameManager>, String> {
     #[cfg(target_os = "windows")]
     {
         let _ = (game_id, game_path);
         log::info!("Initializing windows game launcher");
-        Box::new(windows::WindowsLauncher::new(app_handle).await)
+        Ok(Box::new(windows::WindowsLauncher::new(app_handle).await))
     }
 
     #[cfg(target_os = "macos")]
     {
         let _ = game_path;
         log::info!("Initializing native (Feral) game launcher for {}", game_id);
-        Box::new(feral::FeralLauncher::new(steam_config(app_handle)))
+        Ok(Box::new(feral::FeralLauncher::new(steam_config(
+            app_handle,
+        ))))
     }
 
     #[cfg(target_os = "linux")]
@@ -64,10 +66,12 @@ pub(crate) async fn create(
             .is_some();
         if native {
             log::info!("Initializing native (Feral) game launcher for {}", game_id);
-            Box::new(feral::FeralLauncher::new(steam_config(app_handle)))
+            Ok(Box::new(feral::FeralLauncher::new(steam_config(
+                app_handle,
+            ))))
         } else {
             log::info!("Initializing linux (Proton) game launcher");
-            Box::new(linux::LinuxLauncher::new(app_handle).await)
+            Ok(Box::new(linux::LinuxLauncher::new(app_handle).await?))
         }
     }
 }
