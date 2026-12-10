@@ -1,1 +1,1 @@
-export type GameRunnerStatus = 'start' | 'error' | 'success'
+export type GameRunnerStatus = 'idle' | 'starting' | 'running'
