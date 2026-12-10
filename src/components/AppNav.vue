@@ -1,0 +1,169 @@
+<template>
+  <nav
+    aria-label="Main"
+    class="shrink-0 min-h-screen sticky top-0 self-start h-screen box-border bg-rail border-r border-line py-[18px] flex flex-col gap-[22px] overflow-hidden transition-[width] duration-200 motion-reduce:transition-none"
+    :class="collapsed ? 'w-[68px] px-2.5' : 'w-[248px] px-3.5'"
+  >
+    <div class="flex items-center gap-2.5 px-1.5">
+      <img src="/app-icon.png" alt="" class="size-7 shrink-0 rounded-lg">
+      <span v-if="!collapsed" class="font-semibold leading-tight tracking-[-0.01em] truncate">Foolhammer Mod Manager</span>
+    </div>
+
+    <div>
+      <p v-if="!collapsed" class="mb-1.5 ml-1.5 text-[11px] font-semibold tracking-[.06em] uppercase text-muted-2">
+        Game
+      </p>
+      <DropdownMenuRoot>
+        <DropdownMenuTrigger
+          class="w-full flex items-center gap-2.5 border border-line-2 rounded-[10px] bg-transparent text-left hover:bg-hover data-[state=open]:bg-hover"
+          :class="collapsed ? 'p-1 justify-center' : 'p-2'"
+          :aria-label="collapsed ? `Game: ${getGameName(gameStore.selectedGame)}` : undefined"
+        >
+          <game-chip :game-id="gameStore.selectedGame" class="size-9 shrink-0" />
+          <template v-if="!collapsed">
+            <span class="flex-1 min-w-0">
+              <span class="block font-semibold truncate">{{ getGameName(gameStore.selectedGame) }}</span>
+              <span class="block text-xs text-muted-2">Total War</span>
+            </span>
+            <IconMiChevronDown class="size-4 text-muted-2" />
+          </template>
+        </DropdownMenuTrigger>
+        <DropdownMenuPortal>
+          <DropdownMenuContent
+            class="z-50 min-w-55 w-(--reka-dropdown-menu-trigger-width) p-1.5 bg-menu border border-line-3 rounded-xl shadow-menu animate-fade"
+            :side-offset="6"
+            align="start"
+          >
+            <DropdownMenuItem
+              v-for="game in games"
+              :key="game"
+              class="flex items-center gap-2 px-2.5 py-2 rounded-lg outline-none cursor-pointer data-highlighted:bg-hover"
+              @select="gameStore.setGameId(game)"
+            >
+              <span class="flex-1">{{ getGameName(game) }}</span>
+              <span v-if="settingsStore.settings?.defaultGame === game" class="text-xs text-accent-fg">Default</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenuPortal>
+      </DropdownMenuRoot>
+    </div>
+
+    <div class="flex flex-col gap-0.5">
+      <app-tooltip
+        v-for="link in links"
+        :key="link.to"
+        :disabled="!collapsed"
+        side="right"
+        class="w-full"
+      >
+        <nuxt-link
+          :to="link.to"
+          class="w-full flex items-center gap-2.5 px-2.5 py-[9px] rounded-lg hover:bg-hover"
+          :class="[
+            route.path === link.to
+              ? 'bg-accent-sel text-[#F3F4F6] font-semibold hover:bg-accent-sel'
+              : 'text-fg-2',
+            collapsed && 'justify-center',
+          ]"
+          :aria-label="collapsed ? link.label : undefined"
+        >
+          <component :is="link.icon" class="size-[18px] shrink-0" aria-hidden="true" />
+          <template v-if="!collapsed">
+            {{ link.label }}
+            <span v-if="link.count != null" class="ml-auto text-xs font-normal text-muted-2">{{ link.count }}</span>
+          </template>
+        </nuxt-link>
+        <template #content>
+          {{ link.label }}{{ link.count != null ? ` · ${link.count}` : '' }}
+        </template>
+      </app-tooltip>
+    </div>
+
+    <div
+      class="mt-auto flex gap-2.5"
+      :class="collapsed ? 'flex-col items-center' : 'items-center justify-end px-1.5'"
+    >
+      <!-- Tour is not built yet
+      <app-tooltip :side="collapsed ? 'right' : 'top'">
+        <app-button
+          variant="secondary"
+          icon
+          aria-label="Take the tour"
+        >
+          <IconMiCircleHelp class="size-5" />
+        </app-button>
+        <template #content>
+          Take the tour
+        </template>
+      </app-tooltip>
+      -->
+
+      <app-tooltip :side="collapsed ? 'right' : 'top'">
+        <app-button
+          variant="secondary"
+          icon
+          :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          :aria-expanded="!collapsed"
+          @click="collapsed = !collapsed"
+        >
+          <IconLucidePanelLeftOpen v-if="collapsed" class="size-5" />
+          <IconLucidePanelLeftClose v-else class="size-5" />
+        </app-button>
+        <template #content>
+          {{ collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
+        </template>
+      </app-tooltip>
+    </div>
+  </nav>
+</template>
+
+<script lang="ts" setup>
+import IconMiLayers from '~icons/mi/layers'
+import IconMiList from '~icons/mi/list'
+import IconMiSettings from '~icons/mi/settings'
+import IconMiUsers from '~icons/mi/users'
+
+defineProps<{
+  games: string[]
+}>()
+
+const gameStore = useGameStore()
+const settingsStore = useSettingsStore()
+const route = useRoute()
+const { t } = useI18n()
+
+const collapsed = useLocalStorage('nav-collapsed', false)
+
+const links = computed(() => [
+  {
+    to: '/',
+    label: 'Mods',
+    icon: IconMiList,
+    count: null,
+  },
+  {
+    to: '/profiles',
+    label: 'Profiles',
+    icon: IconMiUsers,
+    count: gameStore.getProfiles.length,
+  },
+  {
+    to: '/groups',
+    label: 'Groups',
+    icon: IconMiLayers,
+    count: gameStore.getGroups.length,
+  },
+  {
+    to: '/settings',
+    label: 'Settings',
+    icon: IconMiSettings,
+    count: null,
+  },
+])
+
+function getGameName(gameId: Nullable<string>) {
+  return gameId
+    ? t(`games.${gameId}`)
+    : 'No game'
+}
+</script>
