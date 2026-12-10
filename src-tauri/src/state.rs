@@ -28,10 +28,20 @@ pub type AppState<'a> = tauri::State<'a, Mutex<State>>;
 impl State {
     pub fn new(app_handle: AppHandle) -> Self {
         let refresh = spawn_refresh_debouncer(app_handle);
-        let watcher = notify::recommended_watcher(move |event| watcher_sentry(event, &refresh))
-            .expect("Failed to create watcher for State");
-
-        log::info!("Folder watcher created successfully");
+        // Without a watcher the app still works; the mod list just won't refresh on its own.
+        let watcher =
+            match notify::recommended_watcher(move |event| watcher_sentry(event, &refresh)) {
+                Ok(watcher) => {
+                    log::info!("Folder watcher created successfully");
+                    Some(watcher)
+                }
+                Err(e) => {
+                    log::error!(
+                        "Couldn't create the folder watcher, mod folders won't auto-refresh: {e}"
+                    );
+                    None
+                }
+            };
 
         Self {
             folder_watcher: folder_watcher::FolderWatcher::new(watcher),
