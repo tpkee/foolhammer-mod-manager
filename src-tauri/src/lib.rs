@@ -73,6 +73,7 @@ pub fn run() {
             commands::games::update_game,
             commands::games::check_path_exists,
             commands::games::get_supported_games,
+            commands::games::get_installed_games,
             commands::games::get_game,
             commands::games::set_default_profile,
             commands::profiles::create_profile,
