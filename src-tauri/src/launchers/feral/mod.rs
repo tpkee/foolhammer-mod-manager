@@ -37,7 +37,7 @@ const PREFS_FILE: &str = "Preferences Data";
 #[cfg(not(target_os = "macos"))]
 const PREFS_FILE: &str = "preferences";
 
-use super::processes;
+use super::{check_name, processes};
 
 fn is_running(process_name: &str) -> bool {
     processes().is_ok_and(|sys| sys.processes_by_exact_name(process_name.as_ref()).count() > 0)
@@ -191,27 +191,11 @@ fn build_command_line(
         entries.push(format!("mod \"{}\";", check_name(name)?));
     }
 
-    // Inside the Feral VFS the host path means nothing; the game looks the save up by
-    // name in its own save folder.
-    if let Some(save_name) = save_path.and_then(|p| p.file_name()) {
-        let save_name = save_name.to_string_lossy();
-        entries.push(format!(
-            "game_startup_mode campaign_load \"{}\";",
-            check_name(&save_name)?
-        ));
+    if let Some(save_name) = super::save_file_name(save_path)? {
+        entries.push(format!("game_startup_mode campaign_load \"{save_name}\";"));
     }
 
     Ok(entries.join(" "))
-}
-
-/// The game's script has no escaping, so a `"` or `;` would end the entry early.
-fn check_name(name: &str) -> Result<&str, String> {
-    if name.contains(['"', ';']) {
-        return Err(format!(
-            "{name:?} can't be passed to the game: names can't contain '\"' or ';'"
-        ));
-    }
-    Ok(name)
 }
 
 /// Point Feral at our mod list and skip its launcher.
