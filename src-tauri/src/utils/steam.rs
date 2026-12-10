@@ -136,8 +136,7 @@ impl SteamConfig {
     /// Ensure the Steam client is running, starting it if necessary. This is a
     /// prerequisite for any steamworks call. A no-op when Steam is already up.
     pub fn run_steam(&self) -> Result<(), ErrorCode> {
-        let sys = sysinfo::System::new_all().unwrap();
-        if sys.processes_by_name("steam".as_ref()).count() > 0 {
+        if crate::launchers::process_running("steam") {
             log::trace!("Steam already running");
             return Ok(());
         }
