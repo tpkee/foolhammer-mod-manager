@@ -12,6 +12,7 @@
     </div>
 
     <app-toast />
+    <app-tour />
   </TooltipProvider>
 </template>
 

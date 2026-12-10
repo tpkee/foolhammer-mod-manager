@@ -9,7 +9,7 @@
       <span v-if="!collapsed" class="font-semibold leading-tight tracking-[-0.01em] truncate">{{ $t('app.name') }}</span>
     </div>
 
-    <div>
+    <div data-tour="game" class="rounded-[10px]">
       <p v-if="!collapsed" class="mb-1.5 ml-1.5 text-[11px] font-semibold tracking-[.06em] uppercase text-muted-2">
         {{ $t('nav.game') }}
       </p>

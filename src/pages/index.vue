@@ -21,7 +21,7 @@
       </div>
 
       <!-- Linked groups -->
-      <div class="flex flex-wrap items-center gap-2 mt-3.5 p-1.5 rounded-[10px]">
+      <div data-tour="groups" class="flex flex-wrap items-center gap-2 mt-3.5 p-1.5 rounded-[10px]">
         <span class="text-xs text-muted-2 mr-1">{{ $t('mods.linkedGroups') }}</span>
         <span
           v-for="group in linkedShown"
@@ -69,6 +69,7 @@
           {{ $t('mods.columnFilters', filterCount) }} · {{ $t('common.clear') }}
         </button>
         <app-switch
+          data-tour="order"
           :model-value="!draft.isAuto"
           :title="orderHint"
           class="ml-auto"
@@ -78,7 +79,7 @@
         </app-switch>
       </div>
 
-      <div class="mt-3">
+      <div data-tour="list" class="mt-3 rounded-xl">
         <table-mods
           ref="table"
           v-model:filters="filters"

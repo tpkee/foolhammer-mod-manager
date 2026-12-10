@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex rounded-[10px]">
+  <div data-tour="play" class="relative flex rounded-[10px]">
     <template v-if="runner.status === 'idle'">
       <button
         type="button"

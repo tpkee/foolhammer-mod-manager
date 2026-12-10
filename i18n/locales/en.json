@@ -383,5 +383,50 @@
       "required": "Give the group a name.",
       "taken": "There is already a group with this name."
     }
+  },
+  "tour": {
+    "take": "Take the tour",
+    "replay": "Replay the tour",
+    "stepOf": "Step {step} of {total}",
+    "skip": "Skip tour",
+    "skipForNow": "Skip for now",
+    "showMeAround": "Show me around",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to Foolhammer Mod Manager",
+        "body": "Your mods are ready. Here is a one-minute look at how profiles, load order, groups and Play fit together. You can replay it any time from the sidebar."
+      },
+      "game": {
+        "title": "Your game",
+        "body": "Pick the game you are modding. Install, saves and mods folders were detected for you; change them in Settings."
+      },
+      "profile": {
+        "title": "Profiles",
+        "body": "A profile is one complete mod setup, for example one per campaign and one for multiplayer. Switch, create or duplicate one from here."
+      },
+      "list": {
+        "title": "Your mods",
+        "body": "Tick a mod to turn it on. Edits are drafts until you press Save, and Undo works on all of them."
+      },
+      "order": {
+        "title": "Load order",
+        "body": "Off, mods are sorted by file name, the same way the game does. Turn on Custom load order to drag mods into your own order. Mods higher up load first."
+      },
+      "issues": {
+        "title": "Problems, with fixes",
+        "body": "A red triangle next to a mod means a missing dependency, wrong load order or missing file. Hover it to see which pack. Filter the list to show only mods with problems."
+      },
+      "groups": {
+        "title": "Groups",
+        "body": "A group is a reusable set of mods. Link one to this profile and its mods are added. Add a mod to the group later and linked profiles get it too."
+      },
+      "play": {
+        "title": "Play",
+        "body": "Launch the game with this profile. The arrow lets you continue a campaign from a save. Unsaved changes are saved first."
+      }
+    }
   }
 }
