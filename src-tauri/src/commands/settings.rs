@@ -71,9 +71,7 @@ pub async fn complete_setup(app_handle: tauri::AppHandle) -> Result<(), AppError
         .save()
         .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))?;
 
-    app_handle
-        .emit(AppEvent::UpdateUserSettings.into(), ())
-        .expect("Failed to emit update_user_settings event");
+    notify_settings_changed(&app_handle);
 
     Ok(())
 }
