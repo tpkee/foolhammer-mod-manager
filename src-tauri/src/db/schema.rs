@@ -13,6 +13,7 @@ diesel::table! {
     group_mods (group_id, mod_id) {
         group_id -> Text,
         mod_id -> Integer,
+        seq -> Integer,
     }
 }
 
@@ -21,6 +22,7 @@ diesel::table! {
         id -> Text,
         game_id -> Text,
         name -> Text,
+        seq -> Integer,
     }
 }
 
@@ -37,6 +39,7 @@ diesel::table! {
     profile_groups (profile_id, group_id) {
         profile_id -> Text,
         group_id -> Text,
+        seq -> Integer,
     }
 }
 
@@ -57,6 +60,7 @@ diesel::table! {
         name -> Text,
         manual_mode -> Bool,
         is_default -> Bool,
+        seq -> Integer,
     }
 }
 

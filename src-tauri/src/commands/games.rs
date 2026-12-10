@@ -2,7 +2,6 @@ use crate::{
     db::{
         self, Db,
         models::{Game, GameRows, Group, ModName, Profile, ProfileModRow},
-        rowid,
         schema::{games, group_mods, groups, mods, profile_groups, profile_mods, profiles},
     },
     defaults::games::SUPPORTED_GAMES,
@@ -439,7 +438,7 @@ pub(crate) fn load_game(
         game,
         profiles: profiles::table
             .filter(profiles::game_id.eq(&gid))
-            .order(rowid("profiles"))
+            .order(profiles::seq)
             .select(Profile::as_select())
             .load(conn)?,
         mod_rows: profile_mods::table
@@ -451,18 +450,18 @@ pub(crate) fn load_game(
         links: profile_groups::table
             .inner_join(profiles::table)
             .filter(profiles::game_id.eq(&gid))
-            .order(rowid("profile_groups"))
+            .order(profile_groups::seq)
             .select((profile_groups::profile_id, profile_groups::group_id))
             .load(conn)?,
         groups: groups::table
             .filter(groups::game_id.eq(&gid))
-            .order(rowid("groups"))
+            .order(groups::seq)
             .select(Group::as_select())
             .load(conn)?,
         members: group_mods::table
             .inner_join(mods::table)
             .filter(mods::game_id.eq(&gid))
-            .order(rowid("group_mods"))
+            .order(group_mods::seq)
             .select((group_mods::group_id, ModName::as_select()))
             .load(conn)?,
         custom_names: mods::table

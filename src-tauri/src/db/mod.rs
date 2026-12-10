@@ -4,11 +4,8 @@ pub mod schema;
 use crate::utils::{AppError, ErrorCode, path::generate_store_path};
 use diesel::{
     connection::SimpleConnection,
-    dsl::sql,
-    expression::SqlLiteral,
     prelude::*,
     result::{DatabaseErrorKind, Error},
-    sql_types::BigInt,
     sqlite::SqliteConnection,
 };
 use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
@@ -91,17 +88,6 @@ pub fn found(rows: usize) -> Result<(), ErrorCode> {
     } else {
         Ok(())
     }
-}
-
-/// Insertion order, for the lists the user can't reorder (profiles, groups, members, links).
-pub fn rowid(table: &'static str) -> SqlLiteral<BigInt> {
-    sql(match table {
-        "groups" => "\"groups\".rowid",
-        "profiles" => "profiles.rowid",
-        "group_mods" => "group_mods.rowid",
-        "profile_groups" => "profile_groups.rowid",
-        other => unreachable!("no insertion order for {other}"),
-    })
 }
 
 pub fn parse_uuid(text: &str) -> Result<uuid::Uuid, ErrorCode> {
