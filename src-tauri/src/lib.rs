@@ -64,6 +64,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::games::start_game,
             commands::games::stop_game,
+            commands::games::get_game_status,
             commands::games::get_saves,
             commands::games::update_game,
             commands::games::check_path_exists,

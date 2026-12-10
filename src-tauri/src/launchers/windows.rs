@@ -98,6 +98,10 @@ impl super::GameManager for WindowsLauncher {
 
         Ok(())
     }
+
+    fn is_running(&self) -> bool {
+        self.running_exe.is_some_and(super::process_running)
+    }
 }
 
 impl WindowsLauncher {

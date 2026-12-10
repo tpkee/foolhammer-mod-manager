@@ -4,9 +4,9 @@
       <td
         v-for="column in columns"
         :key="column.id"
-        class="p-2.5"
+        class="py-2.5 px-[5px] first:pl-3.5 last:pr-3.5"
       >
-        <div class="h-4 bg-gray-700 rounded animate-pulse" />
+        <div class="h-4 bg-line-2 rounded animate-pulse" />
       </td>
     </tr>
   </tbody>

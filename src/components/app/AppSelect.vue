@@ -4,7 +4,7 @@
       v-if="label"
       :for="uid"
       :class="{ 'sr-only': srOnlyLabel }"
-      class="block mb-0.5"
+      class="block mb-1.5 text-[13px] text-fg-2"
     >
       {{ label }}
     </Label>
@@ -12,10 +12,10 @@
       <SelectTrigger
         :id="uid"
         v-bind="triggerAttrs"
-        class="inline-flex items-center justify-between gap-1.5 px-1.5 py-1 bg-gray-800 border border-gray-700 focus:outline-none focus:border-purple-600 hover:border-purple-600 data-[state=open]:border-purple-600 transition-all duration-300 rounded cursor-pointer data-disabled:opacity-75 data-disabled:cursor-not-allowed"
+        class="w-full min-w-0 inline-flex items-center justify-between gap-1 px-2 py-1 bg-bg border border-field rounded-[7px] text-xs text-fg-2 outline-none focus:border-accent data-[state=open]:border-accent cursor-pointer data-disabled:opacity-60 data-disabled:cursor-not-allowed"
       >
         <SelectValue :placeholder="placeholder" />
-        <IconMiCaretDown class="size-4 shrink-0" />
+        <IconMiChevronDown class="size-3 shrink-0" />
       </SelectTrigger>
 
       <SelectPortal>
@@ -23,18 +23,18 @@
           position="popper"
           :side-offset="4"
           :collision-padding="4"
-          class="z-50 min-w-(--reka-select-trigger-width) max-h-(--reka-select-content-available-height) bg-gray-800 rounded shadow-lg border border-gray-700 animate-fade"
+          class="z-50 min-w-(--reka-select-trigger-width) max-h-(--reka-select-content-available-height) bg-menu rounded-[10px] shadow-menu border border-line-3 animate-fade"
         >
-          <SelectViewport class="p-1">
+          <SelectViewport class="p-1.5">
             <SelectItem
               v-for="option in options"
               :key="option.value"
               :value="option.value"
               :disabled="option.disabled"
-              class="relative flex items-center gap-1.5 pl-6 pr-2 py-1 text-sm rounded cursor-pointer outline-none select-none data-highlighted:bg-gray-700 data-disabled:opacity-50 data-disabled:cursor-not-allowed"
+              class="relative flex items-center gap-1.5 pl-6 pr-2.5 py-[7px] text-[13px] rounded-md cursor-pointer outline-none select-none data-highlighted:bg-hover data-disabled:opacity-50 data-disabled:cursor-not-allowed"
             >
               <SelectItemIndicator class="absolute left-1 inline-flex items-center">
-                <IconMiCheck class="size-4" />
+                <IconMiCheck class="size-3.5 text-accent-fg" />
               </SelectItemIndicator>
               <SelectItemText>{{ option.label }}</SelectItemText>
             </SelectItem>

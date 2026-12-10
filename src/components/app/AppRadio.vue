@@ -2,16 +2,16 @@
   <RadioGroupRoot
     v-model="modelValue"
     :disabled="disabled"
-    class="flex items-center gap-1.5"
+    class="flex items-center gap-2.5"
     :class="attrs.class as any"
   >
     <RadioGroupItem
       :id="uid"
       v-bind="itemAttrs"
       :value="value as AcceptableValue"
-      class="size-4 shrink-0 flex items-center justify-center rounded-full border border-gray-700 bg-gray-800 cursor-pointer data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-purple-500"
+      class="size-4 shrink-0 flex items-center justify-center rounded-full border border-[#5A6272] bg-bg cursor-pointer data-[state=checked]:border-accent data-[state=checked]:bg-accent disabled:opacity-45 disabled:cursor-not-allowed"
     >
-      <RadioGroupIndicator class="size-2 rounded-full bg-purple-600" />
+      <RadioGroupIndicator class="size-1.5 rounded-full bg-white" />
     </RadioGroupItem>
     <Label
       v-if="label"

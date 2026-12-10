@@ -1,105 +1,83 @@
 <template>
-  <table-row ref="root" :row="row" :class="{ 'drag-highlight': isDragSource }">
-    <template #order>
-      <div class="flex items-center">
+  <table-row
+    ref="root"
+    :row="row"
+    role="row"
+    tabindex="-1"
+    :class="{
+      'opacity-45': isDragSource,
+      'shadow-[inset_0_2px_0_#A78BFA]': isDropTarget,
+    }"
+  >
+    <template #load>
+      <span class="flex items-center gap-1 text-[13px] text-muted-2 tabular-nums">
         <button
+          v-if="canReorder"
           ref="handle"
           type="button"
-          class="drag-handle cursor-grab active:cursor-move overflow-hidden transition-all duration-300 ease-in-out"
-          :class="canDrag ? 'max-w-8 opacity-100 mr-2.5' : 'max-w-0 opacity-0 pointer-events-none'"
-          :disabled="!canDrag"
+          class="cursor-grab -ml-1 p-0.5 rounded hover:bg-hover"
+          :aria-label="$t('modItem.dragLabel', { name: title })"
+          :title="$t('modItem.dragTitle')"
+          @keydown="onKeyDown"
         >
-          <IconMiReorder class="size-6" />
-          <span class="sr-only">Drag</span>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#6B7380"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
         </button>
-        <app-input
-          v-if="canReorder"
-          v-model="order"
-          label="Order number"
-          sr-only-label
-          type="number"
-          :min="1"
-          class="w-20"
-        />
-        <strong v-else class="inline-flex items-center gap-1 tabular-nums text-gray-400">
-          <span class="text-gray-600 text-xs select-none font-light" aria-hidden>#</span>{{ order }}
-        </strong>
-      </div>
-    </template>
-
-    <template #enabled>
-      <app-tooltip :disabled="canEnable">
-        <app-checkbox
-          v-model="enabled"
-          label="Is enabled?"
-          sr-only-label
-          :disabled="!canEnable"
-        />
-        <template #content>
-          It's not possible to enable this mod, probably the file doesn't exist in the disk anymore
-        </template>
-      </app-tooltip>
-    </template>
-
-    <template v-for="slotName in ['name', 'pack']" :key="slotName" #[slotName]>
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="size-9 shrink-0 rounded">
-          <img v-if="getImage" :src="getImage" alt="" class="size-10 rounded-[inherit] object-contain">
-          <div v-else class="size-[inherit] rounded-[inherit] bg-gray-700" />
-        </div>
-        <app-tooltip v-if="tooltipName" disable-underline class="flex-1 min-w-0">
-          <p class="truncate">
-            {{ displayName }}
-          </p>
-          <template #content>
-            {{ tooltipName }}
-          </template>
-        </app-tooltip>
-        <p v-else class="truncate" :title="displayName">
-          {{ displayName }}
-        </p>
-      </div>
-    </template>
-
-    <template #lastUpdate>
-      <span class="text-xs text-gray-400">
-        <time v-if="getLastUpdate" :datetime="getLastUpdate">{{ getLastUpdate }}</time>
+        {{ position }}
       </span>
     </template>
 
-    <template #groups>
-      <div v-if="groups && groups.length > 0" class="text-gray-400 text-xs">
-        <span v-if="groups.length === 1">{{ groups.at(0) }}</span>
-        <app-tooltip v-else disable-underline>
-          <span>{{ groups.length }}</span>
+    <template #enabled>
+      <app-checkbox
+        :model-value="mod.enabled"
+        :label="mod.enabled ? $t('modItem.turnOff', { name: title }) : $t('modItem.turnOn', { name: title })"
+        sr-only-label
+        :disabled="!mod.canEnable"
+        @update:model-value="draft.setEnabled(mod.name, !mod.enabled)"
+      />
+    </template>
+
+    <template #name>
+      <div class="w-full min-w-0 py-0.5 flex items-center justify-between gap-2.5">
+        <span class="min-w-0 flex flex-col gap-0.5">
+          <span
+            class="font-medium truncate"
+            :class="[
+              mod.enabled ? 'text-fg' : 'text-muted-2',
+              display.showFileNames.value ? 'font-mono text-[13px]' : '',
+            ]"
+          >{{ title }}</span>
+          <span
+            v-if="subtitle"
+            class="text-xs text-faint truncate"
+            :class="{ 'font-mono': !display.showFileNames.value }"
+          >{{ subtitle }}</span>
+        </span>
+        <app-tooltip v-if="errors.length" side="top">
+          <span role="img" :aria-label="errorsLabel" class="inline-flex shrink-0 text-danger">
+            <IconMiWarning class="size-4" />
+          </span>
           <template #content>
-            <ul class="text-xs space-y-1 max-w-56">
-              <li v-for="group in groups" :key="group" class="truncate">
-                {{ group }}
-              </li>
-            </ul>
+            <span class="font-mono">{{ errors.map(e => e.pack).join(', ') }}</span>
           </template>
         </app-tooltip>
       </div>
     </template>
 
+    <template #source>
+      <span class="text-xs text-muted">{{ display.sourceLabel(mod) }}</span>
+    </template>
+
+    <template #updated>
+      <span class="text-xs text-muted">{{ display.formatDate(mod.lastUpdated) }}</span>
+    </template>
+
+    <template #groups>
+      <span class="block text-xs text-muted truncate" :title="groupLabel">{{ groupLabel }}</span>
+    </template>
+
     <template #actions>
-      <div class="flex items-center justify-end gap-1.5">
-        <app-tooltip v-if="errors && errors.length > 0">
-          <IconMiWarning class="size-5 shrink-0 text-red-400 align-middle block" />
-          <template #content>
-            <ul class="text-xs space-y-1 max-w-56 list-disc">
-              <li
-                v-for="error in errors"
-                :key="error.type"
-                class="flex items-start gap-1.5"
-              >
-                {{ error.message }}
-              </li>
-            </ul>
-          </template>
-        </app-tooltip>
-        <app-options :options="getOptions" />
+      <div class="flex justify-end">
+        <app-options :options="options" :label="$t('common.actionsFor', { name: title })" />
       </div>
     </template>
   </table-row>
@@ -107,120 +85,117 @@
 
 <script lang="ts" setup>
 import type { ComponentPublicInstance } from 'vue'
+import type { AppOption } from '~/components/app/AppOptions.vue'
 import type { ModResponseDto } from '~/types/dto'
 import type { AppRow } from '~/utils/table'
 import { useSortable } from '@dnd-kit/vue/sortable'
-import { convertFileSrc } from '@tauri-apps/api/core'
-
-import IconMiClose from '~icons/mi/close'
-import IconMiDelete from '~icons/mi/delete'
-import IconMiEdit from '~icons/mi/edit'
+import { openUrl } from '@tauri-apps/plugin-opener'
 
 const props = defineProps<{
   row: AppRow<ModResponseDto>
-  name: string
-  customName?: Nullable<string>
-  enabled: boolean
-  order: Nullable<number>
-  image?: Nullable<string>
-  lastUpdated: Nullable<string>
-  canEnable?: boolean
-  canReorder?: boolean
-  canDrag?: boolean
   index: number
-  errors?: ModError[]
-  groups?: string[]
+  position: number
+  canReorder: boolean
+  errors: ModError[]
+  groups: { id: string, name: string }[]
 }>()
 
 const emit = defineEmits<{
-  status: [value: boolean]
-  order: [value: number]
   rename: []
-  refresh: []
 }>()
 
-const order = defineModel<Nullable<number>>('order', { required: true })
-const enabled = defineModel<Nullable<boolean>>('enabled', { default: false })
-
+const { t } = useI18n()
 const gameStore = useGameStore()
-const settingsStore = useSettingsStore()
+const draft = useDraftStore()
+const display = useModDisplay()
+const { toast } = useToast()
 
 const refRoot = useTemplateRef<ComponentPublicInstance>('root')
 const refHandle = useTemplateRef('handle')
 
-const { isDragSource } = useSortable({
-  id: () => props.name,
+const { isDragSource, isDropTarget } = useSortable({
+  id: () => props.row.original.name,
   index: () => props.index,
   element: refRoot,
   handle: refHandle,
-  disabled: () => !props.canDrag,
+  disabled: () => !props.canReorder,
 })
 
-const invertNames = computed(() => settingsStore.settings?.invertModNames ?? false)
+const mod = computed(() => props.row.original)
+const title = computed(() => display.title(mod.value.name, mod.value))
+const subtitle = computed(() => display.subtitle(mod.value.name, mod.value))
+const groupLabel = computed(() => props.groups.length
+  ? props.groups.map(g => g.name).join(', ')
+  : '—')
+const errorsLabel = computed(() => props.errors.map(e => `${e.label}: ${e.pack}`).join('; '))
 
-const displayName = computed(() => {
-  if (!props.customName)
-    return props.name
-  return invertNames.value ? props.name : props.customName
+const options = computed<AppOption[]>(() => {
+  const custom = display.customName(mod.value.name, mod.value)
+  const url = display.workshopUrl(mod.value)
+
+  return [
+    {
+      label: t('common.renameEllipsis'),
+      callback: () => emit('rename'),
+    },
+    {
+      label: t('modItem.menu.resetName'),
+      hide: !custom,
+      callback: resetName,
+    },
+    {
+      label: t('modItem.menu.moveTop'),
+      hide: !props.canReorder,
+      callback: () => draft.move(mod.value.name, 'top'),
+    },
+    {
+      label: t('modItem.menu.moveBottom'),
+      hide: !props.canReorder,
+      callback: () => draft.move(mod.value.name, 'bottom'),
+    },
+    {
+      label: t('modItem.menu.openWorkshop'),
+      hide: !url,
+      callback: () => openWorkshop(url!),
+    },
+    {
+      label: t('modItem.menu.remove'),
+      danger: true,
+      callback: () => draft.removeMod(mod.value.name),
+    },
+  ]
 })
 
-const tooltipName = computed(() => {
-  if (!props.customName)
-    return null
-  return invertNames.value ? props.customName : props.name
-})
+function onKeyDown(event: KeyboardEvent) {
+  if (!props.canReorder || !event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown'))
+    return
+  event.preventDefault()
+  draft.move(mod.value.name, event.key === 'ArrowUp'
+    ? -1
+    : 1)
+  // Keep focus on the moved row once it re-renders
+  const target = event.currentTarget as HTMLElement
+  nextTick(() => target.focus())
+}
 
-const getLastUpdate = computed(() => {
-  if (!props.lastUpdated)
-    return ''
-  return new Date(props.lastUpdated).toLocaleDateString()
-})
-
-const getImage = computed(() => props.image
-  ? convertFileSrc(props.image)
-  : null)
-
-const getOptions = computed(() => [
-  {
-    icon: IconMiEdit,
-    label: 'Rename',
-    callback: () => emit('rename'),
-  },
-  ...(props.customName
-    ? [
-        { icon: IconMiClose, label: 'Clear name', callback: clearCustomName },
-      ]
-    : []),
-  { icon: IconMiDelete, label: 'Delete from profile', callback: deleteFromProfile },
-])
-
-async function clearCustomName() {
+async function resetName() {
   try {
-    await useTauriInvoke('rename_mod', {
-      gameId: gameStore.selectedGame,
-      name: props.name,
-      customName: null,
-    })
+    await useTauriInvoke('rename_mod', { gameId: gameStore.selectedGame, name: mod.value.name, customName: null })
     await gameStore.fetchGame()
-    emit('refresh')
   }
-  catch (err) {
-    console.error('Failed to clear mod custom name:', err)
+  catch (error) {
+    console.error('Failed to reset the mod name:', error)
+    toast(t('modItem.errors.resetName'))
   }
 }
 
-async function deleteFromProfile() {
+async function openWorkshop(url: string) {
   try {
-    await useTauriInvoke('remove_profile_mods', {
-      gameId: gameStore.selectedGame,
-      profileId: gameStore.selectedProfile,
-      mods: [props.name],
-    })
-    await gameStore.fetchGame()
-    emit('refresh')
+    await openUrl(url)
   }
-  catch (err) {
-    console.error('Failed to delete mod from profile:', err)
+  catch (error) {
+    console.error('Failed to open the Workshop page:', error)
+    toast(t('modItem.errors.openWorkshop'))
   }
 }
 </script>

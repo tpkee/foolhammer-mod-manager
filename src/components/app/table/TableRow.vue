@@ -1,9 +1,9 @@
 <template>
-  <tr class="border-b border-gray-800 last:border-0">
+  <tr class="border-b border-row-line last:border-0 hover:bg-row-hover">
     <td
       v-for="cell in row.getVisibleCells()"
       :key="cell.id"
-      class="p-2.5 align-middle"
+      class="py-2 px-[5px] first:pl-3.5 last:pr-3.5 align-middle"
       :class="cell.column.columnDef.meta?.cellClass"
     >
       <slot :name="cell.column.id" :cell="cell" :row="row">

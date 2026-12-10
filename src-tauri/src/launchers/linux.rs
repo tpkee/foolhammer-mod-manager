@@ -231,6 +231,10 @@ impl super::GameManager for LinuxLauncher {
 
         Ok(())
     }
+
+    fn is_running(&self) -> bool {
+        self.running_exe.is_some_and(super::process_running)
+    }
 }
 
 impl LinuxLauncher {

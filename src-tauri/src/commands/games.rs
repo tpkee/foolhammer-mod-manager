@@ -3,7 +3,7 @@ use crate::{
     defaults::games::{DefaultGameInfo, SUPPORTED_GAMES},
     dto::games::{GameRequestDto, GameResponseDto},
     join_path, launchers, mods,
-    state::AppState,
+    state::{AppState, GameStatus, State},
     stores::games::{GameStore, Profile, Store},
     supported_games::SupportedGames,
     utils::ErrorCode,
@@ -12,6 +12,14 @@ use crate::{
 use std::collections::HashMap;
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use tauri::{Manager, async_runtime::Mutex};
+
+/// How often the status watcher checks the game process.
+const STATUS_POLL: Duration = Duration::from_secs(2);
+/// How long the game may take to show up as a process before we give up on it.
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[tauri::command]
 
@@ -68,10 +76,15 @@ pub fn get_saves(game_id: SupportedGames) -> Result<Vec<String>, ErrorCode> {
 
 #[tauri::command]
 
-pub async fn stop_game<'a>(state: AppState<'a>) -> Result<(), ErrorCode> {
+pub async fn stop_game<'a>(
+    app_handler: tauri::AppHandle,
+    state: AppState<'a>,
+) -> Result<(), ErrorCode> {
     log::info!("stop_game requested");
 
     let mut local_state = state.lock().await;
+    local_state.run_id += 1;
+    local_state.set_game_status(&app_handler, GameStatus::Idle);
 
     let Some(mut runner) = local_state.game_runner.take() else {
         log::error!("stop_game: no game runner active");
@@ -193,10 +206,52 @@ pub async fn start_game<'a>(
     let mut state = state.lock().await;
 
     state.game_runner = Some(runner);
+    state.run_id += 1;
+    state.set_game_status(&app_handler, GameStatus::Starting);
+    watch_game_status(app_handler.clone(), state.run_id);
 
     log::info!("start_game: game launched successfully");
 
     Ok(())
+}
+
+#[tauri::command]
+pub async fn get_game_status<'a>(state: AppState<'a>) -> Result<GameStatus, ErrorCode> {
+    Ok(state.lock().await.game_status)
+}
+
+/// Follows the launched game's process: `starting` until it shows up, `running` while it
+/// lives, then `idle` once it exits (or never appeared within `STARTUP_TIMEOUT`).
+fn watch_game_status(app_handle: tauri::AppHandle, run_id: u64) {
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        let mut seen = false;
+
+        loop {
+            std::thread::sleep(STATUS_POLL);
+
+            let state = app_handle.state::<Mutex<State>>();
+            let mut state = state.blocking_lock();
+            if state.run_id != run_id {
+                return;
+            }
+
+            let running = state
+                .game_runner
+                .as_ref()
+                .is_some_and(|runner| runner.is_running());
+
+            if running && !seen {
+                seen = true;
+                state.set_game_status(&app_handle, GameStatus::Running);
+            } else if !running && (seen || started.elapsed() > STARTUP_TIMEOUT) {
+                log::info!("Game process gone, marking the game as stopped");
+                state.game_runner = None;
+                state.set_game_status(&app_handle, GameStatus::Idle);
+                return;
+            }
+        }
+    });
 }
 
 #[tauri::command]

@@ -1,21 +1,17 @@
 <template>
   <TooltipProvider>
-    <NuxtLoadingIndicator color="#8200db" />
+    <NuxtLoadingIndicator color="#7C3AED" />
     <NuxtRouteAnnouncer />
-    <div class="flex">
-      <div class="p-2.5 grow">
-        <NuxtPage />
-      </div>
+    <div class="flex min-h-screen bg-bg text-fg">
+      <app-nav :games="listSupportedGames" />
 
-      <div
-        class="shrink"
-      >
-        <app-sidebar
-          class="sticky top-0 overflow-hidden"
-          :games="listSupportedGames"
-        />
-      </div>
+      <main class="flex-1 min-w-0 flex flex-col">
+        <app-top-bar />
+        <NuxtPage />
+      </main>
     </div>
+
+    <app-toast />
   </TooltipProvider>
 </template>
 
@@ -25,6 +21,8 @@ import type { SettingsResponseDto } from '~/types/dto'
 // Stores
 const settingsStore = useSettingsStore()
 const gameStore = useGameStore()
+const draft = useDraftStore()
+const runner = useRunnerStore()
 
 // Reactive state
 const { locale } = useI18n()
@@ -41,6 +39,7 @@ const { data: userSettings, refresh: refreshUserSettings } = await useAsyncData<
 // Non reactive state
 const unlistenUserSettings = useTauriListener('update_user_settings', _e => refreshUserSettings())
 const unlistenRefreshGame = useTauriListener('refresh_game', _e => gameStore.fetchGame())
+const unlistenGameStatus = runner.init()
 
 // Watchers
 watch(userSettings, (newSettings) => {
@@ -50,6 +49,25 @@ watch(userSettings, (newSettings) => {
     gameStore.setGameId(newSettings.defaultGame)
   }
 }, { immediate: true })
+
+// Draft shortcuts: Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z, Ctrl/Cmd + S
+onKeyStroke((event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey)
+    return
+  const key = event.key.toLowerCase()
+  const inField = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
+
+  if (key === 's') {
+    event.preventDefault()
+    draft.save().catch(() => {})
+  }
+  else if (key === 'z' && !inField) {
+    event.preventDefault()
+    event.shiftKey
+      ? draft.redo()
+      : draft.undo()
+  }
+})
 
 // Misc
 useHeadSafe({
@@ -64,5 +82,6 @@ onBeforeUnmount(() => {
 
   unlisten(unlistenUserSettings)
   unlisten(unlistenRefreshGame)
+  unlisten(unlistenGameStatus)
 })
 </script>

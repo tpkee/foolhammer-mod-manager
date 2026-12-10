@@ -138,6 +138,10 @@ impl super::GameManager for FeralLauncher {
     fn uses_mods_file(&self) -> bool {
         false
     }
+
+    fn is_running(&self) -> bool {
+        self.process_name.is_some_and(is_running)
+    }
 }
 
 /// Make every enabled pack visible to the game and return the names to load them by,

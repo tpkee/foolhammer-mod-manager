@@ -1,6 +1,7 @@
 pub enum AppEvent {
     UpdateUserSettings,
     RefreshGame,
+    GameStatus,
 }
 
 impl From<AppEvent> for &'static str {
@@ -8,6 +9,7 @@ impl From<AppEvent> for &'static str {
         match event {
             AppEvent::UpdateUserSettings => "update_user_settings",
             AppEvent::RefreshGame => "refresh_game",
+            AppEvent::GameStatus => "game_status",
         }
     }
 }

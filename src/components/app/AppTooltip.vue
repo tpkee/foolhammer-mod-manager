@@ -3,10 +3,7 @@
     <TooltipTrigger as-child>
       <div
         v-bind="attrs"
-        class="group/tooltip relative inline-block"
-        :class="{
-          'underline cursor-pointer': !disabled && !disableUnderline,
-        }"
+        class="group/tooltip relative inline-flex"
       >
         <slot />
       </div>
@@ -14,10 +11,10 @@
 
     <TooltipPortal>
       <TooltipContent
-        class="z-50 w-fit p-2 bg-gray-800 rounded border border-gray-700 shadow animate-fade"
-        side="right"
+        class="z-50 w-fit max-w-80 px-2 py-[5px] bg-fg text-bg rounded-md text-xs font-medium animate-fade"
+        :side="side"
         align="center"
-        :side-offset="8"
+        :side-offset="6"
         :collision-padding="4"
       >
         <slot name="content" />
@@ -31,10 +28,12 @@ defineOptions({
   inheritAttrs: false,
 })
 
-defineProps<{
+withDefaults(defineProps<{
   disabled?: boolean
-  disableUnderline?: boolean
-}>()
+  side?: 'top' | 'right' | 'bottom' | 'left'
+}>(), {
+  side: 'top',
+})
 
 const attrs = useAttrs()
 </script>
