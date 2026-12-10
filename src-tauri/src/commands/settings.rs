@@ -56,6 +56,36 @@ pub async fn set_invert_mod_names(
 }
 
 #[tauri::command]
+pub async fn set_setup_step(app_handle: tauri::AppHandle, step: u8) -> Result<(), ErrorCode> {
+    let store = SettingsStore::get_store(&app_handle)?;
+
+    store.set(SettingsKey::SetupStep, serde_json::json!(step));
+    store.save().map_err(|e| {
+        log::error!("Failed to save settings store: {:?}", e);
+        ErrorCode::InternalError
+    })?;
+
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn complete_setup(app_handle: tauri::AppHandle) -> Result<(), ErrorCode> {
+    let store = SettingsStore::get_store(&app_handle)?;
+
+    store.set(SettingsKey::SetupCompleted, serde_json::json!(true));
+    store.save().map_err(|e| {
+        log::error!("Failed to save settings store: {:?}", e);
+        ErrorCode::InternalError
+    })?;
+
+    app_handle
+        .emit(AppEvent::UpdateUserSettings.into(), ())
+        .expect("Failed to emit update_user_settings event");
+
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn update_settings(
     app_handle: tauri::AppHandle,
     payload: UpdateUserSettingsDto,

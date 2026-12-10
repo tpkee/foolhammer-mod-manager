@@ -12,6 +12,8 @@ pub struct UserSettingsResponseDto {
     pub detected_steam_path: Option<PathBuf>,
     pub detected_steam_library_path: Option<PathBuf>,
     pub invert_mod_names: bool,
+    pub setup_completed: bool,
+    pub setup_step: u8,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -33,6 +35,8 @@ impl From<&SettingsStore> for UserSettingsResponseDto {
             detected_steam_path: detected.clone(),
             detected_steam_library_path: detected,
             invert_mod_names: settings.invert_mod_names,
+            setup_completed: settings.setup_completed,
+            setup_step: settings.setup_step,
         }
     }
 }

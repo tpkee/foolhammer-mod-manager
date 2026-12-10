@@ -428,5 +428,62 @@
         "body": "Launch the game with this profile. The arrow lets you continue a campaign from a save. Unsaved changes are saved first."
       }
     }
+  },
+  "setup": {
+    "label": "First-time setup",
+    "stepOf": "Step {current} of {total}",
+    "steps": {
+      "steam": {
+        "label": "Steam",
+        "hint": "Find your library"
+      },
+      "game": {
+        "label": "Game",
+        "hint": "Check folders"
+      },
+      "profile": {
+        "label": "Profile",
+        "hint": "Your first setup"
+      }
+    },
+    "steam": {
+      "title": "Let’s find your games",
+      "subtitle": "Foolhammer reads your Steam folders to find installed games, saves and Workshop mods. We looked in the usual places.",
+      "found": "Steam found",
+      "notFound": "Steam not found. Pick your Steam folder below.",
+      "folder": "Steam folder",
+      "library": "Steam library (where games are installed)"
+    },
+    "game": {
+      "title": "Check your game folders",
+      "subtitle": "These were detected for you. Change them only if you moved the game.",
+      "subtitlePick": "Pick the game to set up first. It becomes your default game, and you can switch games any time from the sidebar.",
+      "modsFound": "{count} mods found · {workshop} from the Workshop, {local} local | {count} mod found · {workshop} from the Workshop, {local} local | {count} mods found · {workshop} from the Workshop, {local} local",
+      "installed": "Installed",
+      "notFound": "Not found",
+      "folder": "Game folder",
+      "saves": "Saves folder",
+      "mods": "Local mods folder"
+    },
+    "profile": {
+      "title": "Create your first profile",
+      "subtitle": "A profile is one set of mods you play with. You can make more later, for example one per campaign.",
+      "name": "Profile name",
+      "defaultName": "My campaign",
+      "placeholder": "e.g. My campaign",
+      "startWith": "Start with",
+      "all": "All {count} installed mods | All {count} installed mod | All {count} installed mods",
+      "allHint": "Turned on and in automatic load order. Good if you already curate your Workshop subscriptions.",
+      "empty": "An empty profile",
+      "emptyHint": "Pick mods yourself with “Add mods”."
+    },
+    "back": "Back",
+    "continue": "Continue",
+    "finish": "Finish setup",
+    "toasts": {
+      "steamError": "Couldn’t save the Steam folders",
+      "gameError": "Couldn’t save the game folders",
+      "finishError": "Couldn’t finish setup"
+    }
   }
 }

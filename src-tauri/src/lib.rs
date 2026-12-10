@@ -54,6 +54,10 @@ pub fn run() {
 
             let default_state = state::State::new(app_handle.clone());
 
+            if let Err(e) = stores::settings::SettingsStore::migrate_setup_completed(app_handle) {
+                log::error!("Failed to migrate the setup flag: {:?}", e);
+            }
+
             stores::settings::SettingsStore::get_store(app_handle)
                 .expect("Failed to build settings store");
 
@@ -69,6 +73,7 @@ pub fn run() {
             commands::games::update_game,
             commands::games::check_path_exists,
             commands::games::get_supported_games,
+            commands::games::get_installed_games,
             commands::games::get_game,
             commands::games::set_default_profile,
             commands::profiles::create_profile,
@@ -83,6 +88,8 @@ pub fn run() {
             commands::settings::get_user_settings,
             commands::settings::set_default_game,
             commands::settings::set_invert_mod_names,
+            commands::settings::set_setup_step,
+            commands::settings::complete_setup,
             commands::settings::update_settings,
             commands::settings::get_log_directory,
             commands::groups::create_group,

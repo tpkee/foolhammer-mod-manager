@@ -38,6 +38,20 @@ pub fn get_supported_games() -> serde_json::Value {
 }
 
 #[tauri::command]
+pub fn get_installed_games(app_handle: tauri::AppHandle) -> Result<Vec<SupportedGames>, ErrorCode> {
+    let steam_config = crate::utils::steam::SteamConfig::from_app_handle(&app_handle)?;
+
+    Ok(SUPPORTED_GAMES
+        .iter()
+        .filter(|game| {
+            game.get_game_path(&steam_config)
+                .is_some_and(|path| path.exists())
+        })
+        .map(|game| game.game_id)
+        .collect())
+}
+
+#[tauri::command]
 
 pub fn get_saves(game_id: SupportedGames) -> Result<Vec<String>, ErrorCode> {
     let game_info = DefaultGameInfo::find_by_id(game_id).ok_or(ErrorCode::NotFound)?;
