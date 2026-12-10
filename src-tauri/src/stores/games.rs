@@ -3,6 +3,7 @@ use crate::{
     dto::{groups::GroupRequestDto, mods::ModRequestDto, profiles::ProfileRequestDto},
     mods::pack,
     resolve_existing_path,
+    stores::StoreDocument,
     supported_games::SupportedGames,
     utils::{self, ErrorCode, path::retrieve_saves_absolute_path, steam::SteamConfig},
 };
@@ -11,13 +12,9 @@ use serde_json::Value;
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 use tauri::Wry;
 
-pub(crate) trait Store<T> {
-    fn find_by_id(
-        app_handle: &tauri::AppHandle,
-        game_id: SupportedGames,
-        lookup_id: uuid::Uuid,
-    ) -> Option<T>;
+impl StoreDocument for GameStore {}
 
+pub(crate) trait Store<T> {
     fn id(item: &T) -> uuid::Uuid;
     fn collection_mut(game: &mut GameStore) -> &mut Vec<T>;
 
@@ -135,17 +132,6 @@ impl From<GroupRequestDto> for Group {
 }
 
 impl Store<Group> for Group {
-    fn find_by_id(
-        app_handle: &tauri::AppHandle,
-        game_id: SupportedGames,
-        lookup_id: uuid::Uuid,
-    ) -> Option<Group> {
-        let store = GameStore::get_store(app_handle, game_id).ok()?;
-        let game = GameStore::from_entries(store.entries()).ok()?;
-
-        game.groups.iter().find(|g| g.id == lookup_id).cloned()
-    }
-
     fn id(item: &Group) -> uuid::Uuid {
         item.id
     }
@@ -156,17 +142,6 @@ impl Store<Group> for Group {
 }
 
 impl Store<Profile> for Profile {
-    fn find_by_id(
-        app_handle: &tauri::AppHandle,
-        game_id: SupportedGames,
-        lookup_id: uuid::Uuid,
-    ) -> Option<Profile> {
-        let store = GameStore::get_store(app_handle, game_id).ok()?;
-        let game = GameStore::from_entries(store.entries()).ok()?;
-
-        game.profiles.iter().find(|p| p.id == lookup_id).cloned()
-    }
-
     fn id(item: &Profile) -> uuid::Uuid {
         item.id
     }
@@ -193,7 +168,7 @@ impl GameStore {
                 default_profile: None,
                 mod_custom_names: HashMap::new(),
             })
-            .to_hashmap()
+            .to_map()
             .or(Err(ErrorCode::InternalError))?;
 
         let game_conf_path =
@@ -275,15 +250,6 @@ impl GameStore {
         })
     }
 
-    pub fn to_hashmap(&self) -> Result<HashMap<String, serde_json::Value>, serde_json::Error> {
-        serde_json::from_value(self.serialize(serde_json::value::Serializer)?)
-    }
-
-    pub fn from_entries(entries: Vec<(String, Value)>) -> Result<Self, ErrorCode> {
-        let hm: HashMap<String, Value> = entries.into_iter().collect();
-        serde_json::from_value(serde_json::json!(hm)).or(Err(ErrorCode::InternalError))
-    }
-
     pub async fn get<F, R>(
         app_handle: &tauri::AppHandle,
         game_id: SupportedGames,
@@ -293,12 +259,13 @@ impl GameStore {
         F: FnOnce(&mut GameStore) -> Result<R, ErrorCode>,
     {
         let store = GameStore::get_store(app_handle, game_id)?;
-        let mut game = GameStore::from_entries(store.entries())?;
+        let before: serde_json::Map<String, Value> = store.entries().into_iter().collect();
+        let mut game = GameStore::from_map(&before)?;
 
         let result = f(&mut game)?;
 
-        for (k, v) in game.to_hashmap().or(Err(ErrorCode::InternalError))? {
-            store.set(k, v);
+        if !game.write_changes(&store, &before)? {
+            return Ok(result);
         }
 
         store.save().map_err(|e| {

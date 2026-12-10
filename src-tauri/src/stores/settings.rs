@@ -1,11 +1,12 @@
 use crate::{
     defaults::{self},
+    stores::StoreDocument,
     supported_games::SupportedGames,
     utils::{self, ErrorCode},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc};
 use tauri::Wry;
 
 #[derive(Debug)]
@@ -60,9 +61,7 @@ impl SettingsStore {
     pub fn get_store(
         app_handle: &tauri::AppHandle,
     ) -> Result<Arc<tauri_plugin_store::Store<Wry>>, ErrorCode> {
-        let defaults = Self::default()
-            .to_hashmap()
-            .or(Err(ErrorCode::InternalError))?;
+        let defaults = Self::default().to_map().or(Err(ErrorCode::InternalError))?;
 
         let path = utils::path::generate_store_path(app_handle, "settings.json");
 
@@ -108,12 +107,6 @@ impl SettingsStore {
         })
     }
 
-    pub fn to_hashmap(&self) -> Result<HashMap<String, Value>, serde_json::Error> {
-        serde_json::from_value(self.serialize(serde_json::value::Serializer)?)
-    }
-
-    pub fn from_entries(entries: Vec<(String, Value)>) -> Result<Self, ErrorCode> {
-        let hm: HashMap<String, Value> = entries.into_iter().collect();
-        serde_json::from_value(serde_json::json!(hm)).or(Err(ErrorCode::InternalError))
-    }
 }
+
+impl super::StoreDocument for SettingsStore {}

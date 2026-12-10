@@ -5,8 +5,8 @@ use tauri::Emitter;
 
 use crate::{
     defaults::system::STEAMDIR_INSTANCE, mods::pack::ModPack, resolve_existing_path,
-    stores::games::GameStore, stores::settings::SettingsStore, supported_games::SupportedGames,
-    utils::ErrorCode,
+    stores::StoreDocument, stores::games::GameStore, stores::settings::SettingsStore,
+    supported_games::SupportedGames, utils::ErrorCode,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -34,7 +34,7 @@ impl SteamConfig {
 
     pub fn from_app_handle(app_handle: &tauri::AppHandle) -> Result<Self, ErrorCode> {
         let store = SettingsStore::get_store(app_handle)?;
-        let settings = SettingsStore::from_entries(store.entries())?;
+        let settings = SettingsStore::read(&store)?;
         Ok(Self::from_settings(&settings))
     }
 
@@ -255,15 +255,14 @@ pub async fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_i
     };
 
     // Existing custom names for this game (the gate for "only when missing").
-    let existing = match GameStore::get_store(app_handle, game_id)
-        .and_then(|store| GameStore::from_entries(store.entries()))
-    {
-        Ok(game) => game.mod_custom_names,
-        Err(e) => {
-            log::warn!("Could not read custom names, skipping enrichment: {:?}", e);
-            return;
-        }
-    };
+    let existing =
+        match GameStore::get_store(app_handle, game_id).and_then(|store| GameStore::read(&store)) {
+            Ok(game) => game.mod_custom_names,
+            Err(e) => {
+                log::warn!("Could not read custom names, skipping enrichment: {:?}", e);
+                return;
+            }
+        };
 
     // Cheap scan: pack_name -> workshop_id for mods lacking a name.
     let pending: Vec<(String, u64)> = ModPack::scan_workshop_ids(&workshop_path)
