@@ -7,4 +7,6 @@ export const SettingsResponseSchema = z.object({
   detectedSteamPath: z.string().nullable().optional(),
   detectedSteamLibraryPath: z.string().nullable().optional(),
   invertModNames: z.boolean().optional(),
+  setupCompleted: z.boolean().optional(),
+  setupStep: z.number().optional(),
 })

@@ -2,7 +2,10 @@
   <TooltipProvider>
     <NuxtLoadingIndicator color="#7C3AED" />
     <NuxtRouteAnnouncer />
-    <div class="flex min-h-screen bg-bg text-fg">
+    <div v-if="showSetup" class="flex min-h-screen bg-bg text-fg">
+      <setup-wizard />
+    </div>
+    <div v-else class="flex min-h-screen bg-bg text-fg">
       <app-nav :games="listSupportedGames" />
 
       <main class="flex-1 min-w-0 flex flex-col">
@@ -36,6 +39,10 @@ const { data: listSupportedGames } = await useAsyncData<string[]>(`supported-gam
 const { data: userSettings, refresh: refreshUserSettings } = await useAsyncData<Nullable<SettingsResponseDto>>('user-settings', () => useTauriInvoke('get_user_settings'), {
   default: () => null,
 })
+
+// Computed
+// Only on first run, until setup is completed
+const showSetup = computed(() => userSettings.value?.setupCompleted === false)
 
 // Non reactive state
 const unlistenUserSettings = useTauriListener('update_user_settings', _e => refreshUserSettings())
