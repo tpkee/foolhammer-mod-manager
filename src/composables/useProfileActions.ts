@@ -4,15 +4,17 @@ import type { ProfileResponseDto } from '~/types/dto'
 export function useProfileActions() {
   const gameStore = useGameStore()
   const draft = useDraftStore()
-  const dialogs = useDialogStore()
   const { toast } = useToast()
+
+  /** Set while asking whether to save before switching; bind to `<dialog-switch-profile v-model:target>`. */
+  const pendingSwitch = ref<Nullable<string>>(null)
 
   /** Makes a profile active, asking first if there are unsaved edits. */
   function switchTo(profileId: string) {
     if (profileId === gameStore.selectedProfile)
       return
     if (draft.isDirty) {
-      dialogs.open('switchProfile', { targetProfile: profileId })
+      pendingSwitch.value = profileId
       return
     }
     gameStore.setProfile(profileId)
@@ -87,6 +89,7 @@ export function useProfileActions() {
   }
 
   return {
+    pendingSwitch,
     switchTo,
     activate,
     createProfile,
