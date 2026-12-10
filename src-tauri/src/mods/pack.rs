@@ -1,4 +1,4 @@
-use crate::{join_path, mods::sort, supported_games::SupportedGames};
+use crate::{join_path, supported_games::SupportedGames};
 use rpfm_lib::{
     files::pack::Pack,
     games::{GameInfo, manifest},
@@ -56,7 +56,7 @@ impl ModPack {
         };
 
         let Ok(pack_file) =
-            Pack::read_and_merge(&[path.to_path_buf()], &game_info, true, true, false)
+            Pack::read_and_merge(std::slice::from_ref(path), &game_info, true, true, false)
         else {
             log::warn!(
                 "Failed to read mod pack file at path {:?}: file is not a valid pack",
@@ -117,7 +117,6 @@ impl ModPack {
         steam_workshop_folder: &PathBuf,
         game_id: SupportedGames, // TODO: we should be the one to actually build the path... somewhere!
     ) -> Result<Vec<ModPack>, rpfm_lib::error::RLibError> {
-        //let workshop_path = join_path!(steam_workshop_folder, game_id);
         let workshop_files: Vec<PathBuf> = match files_from_subdir(steam_workshop_folder, true) {
             Ok(files) => files,
             Err(e) => {
@@ -130,25 +129,24 @@ impl ModPack {
             }
         };
 
-        let mut map: HashMap<String, (Option<&PathBuf>, Option<&PathBuf>)> = HashMap::new(); // (pack_path, image_path)
+        // Pair each pack with the image of the same name in the same workshop item
+        // folder. Keying on the folder too keeps items whose files share a name apart.
+        type Key<'a> = (Option<&'a std::path::Path>, &'a std::ffi::OsStr);
+        let mut map: HashMap<Key<'_>, (Option<&PathBuf>, Option<&PathBuf>)> = HashMap::new(); // (pack_path, image_path)
 
         for file in &workshop_files {
-            let file_name = file.file_stem().unwrap().to_string_lossy().to_string();
-            let ext = file.extension().unwrap_or_default().to_str().unwrap();
+            let Some(stem) = file.file_stem() else {
+                continue;
+            };
+            let ext = file
+                .extension()
+                .map(|ext| ext.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
 
-            let entry = map.entry(file_name).or_insert(match ext {
-                "pack" => (Some(file), None),
-                "png" | "jpg" | "jpeg" => (None, Some(file)),
-                _ => continue,
-            });
-
-            match ext {
-                "pack" => {
-                    entry.0 = Some(file);
-                }
-                "png" | "jpg" | "jpeg" => {
-                    entry.1 = Some(file);
-                }
+            let entry = map.entry((file.parent(), stem)).or_default();
+            match ext.as_str() {
+                "pack" => entry.0 = Some(file),
+                "png" | "jpg" | "jpeg" => entry.1 = Some(file),
                 _ => {}
             }
         }
@@ -156,11 +154,7 @@ impl ModPack {
         Ok(map
             .into_values()
             .filter_map(|(pack_path, image_path)| {
-                if let Some(pack_path) = pack_path {
-                    return Some(ModPack::new(game_id, pack_path, image_path, true));
-                }
-
-                None
+                pack_path.map(|pack_path| ModPack::new(game_id, pack_path, image_path, true))
             })
             .collect())
     }
@@ -221,9 +215,37 @@ impl ModPack {
 
         mods
     }
+}
 
-    pub fn sort(mods: &mut [ModPack]) {
-        // mutates the original vector to avoid cloning and preserve references
-        mods.sort_by(|a, b| sort::compare_mod_names(&a.name, &b.name));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn workshop_images_pair_within_their_own_item() {
+        let root = std::env::temp_dir().join(format!("workshop-pairing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (one, two) = (root.join("111"), root.join("222"));
+        for dir in [&one, &two] {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join("shared.pack"), "").unwrap();
+        }
+        std::fs::write(one.join("shared.png"), "").unwrap();
+        std::fs::write(two.join("shared.JPG"), "").unwrap();
+        std::fs::write(two.join("other.png"), "").unwrap();
+
+        let mut mods = ModPack::retrieve_workshop_mods(&root, SupportedGames::Warhammer3).unwrap();
+        mods.sort_by(|a, b| a.path.cmp(&b.path));
+
+        assert_eq!(mods.len(), 2);
+        assert_eq!(
+            mods[0].image.as_deref(),
+            Some(one.join("shared.png").as_path())
+        );
+        assert_eq!(
+            mods[1].image.as_deref(),
+            Some(two.join("shared.JPG").as_path())
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
