@@ -42,11 +42,7 @@ impl super::GameManager for WindowsLauncher {
             save_path
         );
 
-        if game_path
-            .components()
-            .into_iter()
-            .any(|cmp| cmp.as_os_str() == "Steam")
-        {
+        if SteamConfig::is_steam_install(game_path) {
             // we have to make sure steam is running, otherwise the game will fail to launch.
             self.steam_config
                 .run_steam()

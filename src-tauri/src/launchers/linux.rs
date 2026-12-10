@@ -158,11 +158,7 @@ impl super::GameManager for LinuxLauncher {
 
         command.current_dir(game_path); // umu needs to be run in the game directory to find the used_mods.txt file
 
-        if game_path
-            .components()
-            .into_iter()
-            .any(|cmp| cmp.as_os_str() == "Steam")
-        {
+        if SteamConfig::is_steam_install(game_path) {
             let pfx_path = steam_config
                 .retrieve_wine_pfx_path(game_id)
                 .ok_or("Failed to find wine prefix path")?;
