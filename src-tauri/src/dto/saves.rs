@@ -10,8 +10,14 @@ pub struct SaveResponseDto {
 }
 
 impl SaveResponseDto {
-    pub fn new(path: PathBuf) -> Self {
-        let meta = std::fs::metadata(&path).expect("Failed to retrieve metadata for save file. This should not happen as the file was just read from the directory.");
+    pub fn new(path: PathBuf) -> Option<Self> {
+        let meta = match std::fs::metadata(&path) {
+            Ok(meta) => meta,
+            Err(e) => {
+                log::warn!("Skipping save {}: {e}", path.display());
+                return None;
+            }
+        };
         let name = path
             .file_name()
             .unwrap_or_default()
@@ -26,11 +32,11 @@ impl SaveResponseDto {
             .ok()
             .map(|t| (chrono::DateTime::<chrono::Utc>::from(t)).to_rfc3339());
 
-        Self {
+        Some(Self {
             name,
             path,
             last_updated,
             last_accessed,
-        }
+        })
     }
 }

@@ -98,15 +98,12 @@ impl GameResponseDto {
             return vec![];
         };
 
-        if let Ok(saves) = paths
-            .map(|res| res.map(|e| e.path()))
-            .collect::<Result<Vec<_>, std::io::Error>>()
-        {
-            log::debug!("Found {} save(s) in {}", saves.len(), folder_path.display());
-            return saves.into_iter().map(SaveResponseDto::new).collect();
-        }
-
-        vec![]
+        let saves: Vec<SaveResponseDto> = paths
+            .filter_map(|entry| entry.ok())
+            .filter_map(|entry| SaveResponseDto::new(entry.path()))
+            .collect();
+        log::debug!("Found {} save(s) in {}", saves.len(), folder_path.display());
+        saves
     }
 
     fn mods_to_dto(mods: &[pack::ModPack]) -> Vec<PackResponseDto> {
