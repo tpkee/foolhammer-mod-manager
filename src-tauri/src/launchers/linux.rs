@@ -2,7 +2,9 @@ use std::error::Error;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 use tauri::Manager;
 
 /// Upper bound for the downloaded umu-launcher archive (it's a few MB).
@@ -21,24 +23,39 @@ struct LauncherRelease {
 #[derive(Debug)]
 pub(crate) struct LinuxLauncher {
     runner_path: PathBuf,
-    command: Command,
     steam_config: SteamConfig,
     running_exe: Option<&'static str>, // use this to kill
+    /// The umu-run process. It lives as long as the game, and before the game shows up
+    /// it may spend minutes downloading the Steam runtime on its first run.
+    umu: Option<Arc<Mutex<Child>>>,
 }
 
 impl LinuxLauncher {
     pub fn new(app_handler: &tauri::AppHandle) -> Result<Self, String> {
         let launcher_path = Self::update_or_install(app_handler)
             .map_err(|e| format!("Failed to update or install umu-launcher: {e}"))?;
+        ensure_executable(&launcher_path)
+            .map_err(|e| format!("Couldn't make {} executable: {e}", launcher_path.display()))?;
 
-        let command = Command::new("python");
         let steam_config = SteamConfig::from_app_handle(app_handler).unwrap_or_default();
 
         Ok(Self {
             runner_path: launcher_path,
-            command,
             steam_config,
             running_exe: None,
+            umu: None,
+        })
+    }
+
+    fn umu_alive(&self) -> bool {
+        self.umu.as_ref().is_some_and(|child| {
+            matches!(
+                child
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .try_wait(),
+                Ok(None)
+            )
         })
     }
 
@@ -200,7 +217,9 @@ impl super::GameManager for LinuxLauncher {
         );
         let steam_config = self.steam_config.clone();
 
-        let command = self.get_command();
+        // umu-run is a zipapp with a `python3` shebang, so run it directly rather than
+        // through an interpreter name that varies between distros.
+        let mut command = Command::new(&self.runner_path);
 
         command.current_dir(game_path); // umu needs to be run in the game directory to find the used_mods.txt file
 
@@ -248,23 +267,63 @@ impl super::GameManager for LinuxLauncher {
         log::info!("Spawning game process");
         log::debug!("Running command: {:?}", command);
 
-        let _ = command.spawn().expect("Umu failed");
+        let child = command.spawn().map_err(|e| {
+            format!(
+                "Couldn't start umu-run ({}): {e}",
+                self.runner_path.display()
+            )
+        })?;
+        let child = Arc::new(Mutex::new(child));
 
+        // Reap umu-run once it exits, so it doesn't linger as a zombie.
+        let reaped = Arc::clone(&child);
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                let status = reaped
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .try_wait();
+                if !matches!(status, Ok(None)) {
+                    return;
+                }
+            }
+        });
+
+        self.umu = Some(child);
         self.running_exe = Some(game_preset.executable_name);
         Ok(())
     }
 
     fn kill_game(&mut self) -> Result<(), Box<dyn Error>> {
+        // Stop umu-run too, in case the game hasn't shown up yet (e.g. it's still
+        // downloading the runtime).
+        if self.umu_alive()
+            && let Some(child) = &self.umu
+            && let Err(e) = child.lock().unwrap_or_else(PoisonError::into_inner).kill()
+        {
+            log::warn!("Couldn't stop umu-run: {e}");
+        }
         super::kill_tracked_game(&mut self.running_exe)
     }
 
     fn is_running(&self) -> bool {
         self.running_exe.is_some_and(super::process_running)
     }
+
+    fn is_launching(&self) -> bool {
+        self.umu_alive()
+    }
 }
 
-impl LinuxLauncher {
-    fn get_command(&mut self) -> &mut Command {
-        self.command.arg(&self.runner_path)
+/// The tarball should keep umu-run's executable bit, but make sure: we exec it directly.
+fn ensure_executable(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut permissions = std::fs::metadata(path)?.permissions();
+    if permissions.mode() & 0o111 == 0 {
+        permissions.set_mode(permissions.mode() | 0o755);
+        std::fs::set_permissions(path, permissions)?;
     }
+    Ok(())
 }

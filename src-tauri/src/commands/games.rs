@@ -195,7 +195,8 @@ pub async fn get_game_status<'a>(state: AppState<'a>) -> Result<GameStatus, AppE
 }
 
 /// Follows the launched game's process: `starting` until it shows up, `running` while it
-/// lives, then `idle` once it exits (or never appeared within `STARTUP_TIMEOUT`).
+/// lives, then `idle` once it exits. If it never appears, it's given up on once the
+/// launcher process is done and `STARTUP_TIMEOUT` has passed.
 fn watch_game_status(app_handle: tauri::AppHandle, run_id: u64) {
     std::thread::spawn(move || {
         let started = Instant::now();
@@ -210,15 +211,18 @@ fn watch_game_status(app_handle: tauri::AppHandle, run_id: u64) {
                 return;
             }
 
-            let running = state
-                .game_runner
-                .as_ref()
-                .is_some_and(|runner| runner.is_running());
+            let Some(runner) = state.game_runner.as_ref() else {
+                return;
+            };
+            let running = runner.is_running();
+            // umu-run's first start downloads the Steam runtime, which can take far
+            // longer than the timeout; the game may still come up while it works.
+            let launching = !running && runner.is_launching();
 
             if running && !seen {
                 seen = true;
                 state.set_game_status(&app_handle, GameStatus::Running);
-            } else if !running && (seen || started.elapsed() > STARTUP_TIMEOUT) {
+            } else if !running && (seen || (!launching && started.elapsed() > STARTUP_TIMEOUT)) {
                 log::info!("Game process gone, marking the game as stopped");
                 state.game_runner = None;
                 state.set_game_status(&app_handle, GameStatus::Idle);

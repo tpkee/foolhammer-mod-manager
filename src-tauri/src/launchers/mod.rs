@@ -22,6 +22,9 @@ pub trait GameManager: Send {
     fn kill_game(&mut self) -> Result<(), Box<dyn Error>>;
     /// Whether the game this launcher started still has a running process.
     fn is_running(&self) -> bool;
+    fn is_launching(&self) -> bool {
+        false
+    }
     /// Whether the game reads its mod list from `used_mods.txt` in the game folder.
     fn uses_mods_file(&self) -> bool {
         true
