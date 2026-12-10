@@ -1,54 +1,167 @@
 <template>
-  <div class="space-y-2.5">
-    <div
-      v-if="gameStore.selectedGame"
-      class="shrink-0 flex items-center justify-between gap-2.5 border border-gray-700 rounded p-2.5"
-    >
-      <div class="grid grid-cols-2 gap-6">
+  <div class="p-6 flex flex-col flex-1">
+    <template v-if="gameStore.getProfile">
+      <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="text-xs text-gray-400 uppercase tracking-wide">
-            Game
-          </p>
-          <p class="font-medium">
-            {{ getGameLabel }}
+          <h1 class="m-0 text-[22px] font-semibold tracking-[-0.01em]">
+            Mods
+          </h1>
+          <p class="mt-1 text-muted">
+            Everything that loads when you play with <strong class="text-fg font-semibold">{{ gameStore.getProfile.name }}</strong>.
           </p>
         </div>
-        <div>
-          <p class="text-xs text-gray-400 uppercase tracking-wide">
-            Profile
-          </p>
-          <p class="font-medium">
-            {{ getProfileLabel }}
-          </p>
-        </div>
+        <app-button variant="secondary" class="font-medium" @click="addingMods = true">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          Add mods
+        </app-button>
       </div>
 
-      <div class="flex gap-1">
-        <app-button variant="secondary" class="block" @click="navigateTo('/groups')">
-          Manage Groups
-        </app-button>
-        <app-button class="block" @click="navigateTo('/profiles')">
-          Manage Profiles
-        </app-button>
+      <!-- Linked groups -->
+      <div class="flex flex-wrap items-center gap-2 mt-3.5 p-1.5 rounded-[10px]">
+        <span class="text-xs text-muted-2 mr-1">Linked groups</span>
+        <span
+          v-for="group in linkedShown"
+          :key="group.id"
+          class="inline-flex items-center gap-1.5 py-[3px] pr-1 pl-2.5 border border-line-3 rounded-full text-[13px] bg-chip"
+        >
+          <IconMiLayers class="size-3.5 text-accent-fg" />
+          {{ group.name }} <span class="text-muted-2 text-xs">{{ group.mods.length }} mods</span>
+          <button
+            type="button"
+            class="size-[22px] rounded-full grid place-items-center text-muted-2 hover:bg-hover"
+            :aria-label="`Unlink ${group.name}`"
+            @click="draft.unlinkGroup(group.id)"
+          >
+            <IconMiClose class="size-3" />
+          </button>
+        </span>
+        <button
+          v-if="linked.length > 4"
+          type="button"
+          class="px-3 py-1 border border-line-3 rounded-full text-[13px] text-accent-pale hover:bg-hover"
+          :aria-expanded="showAllLinked"
+          @click="showAllLinked = !showAllLinked"
+        >
+          {{ showAllLinked ? 'Show less' : `+${linked.length - 3} more` }}
+        </button>
+        <span v-if="!linked.length" class="text-[13px] text-faint">None yet.</span>
+        <button
+          type="button"
+          class="px-3 py-1 border border-dashed border-line-dashed rounded-full text-[13px] text-fg-2 hover:bg-hover"
+          @click="linking = true"
+        >
+          + Link a group
+        </button>
       </div>
+
+      <!-- Controls -->
+      <div class="flex flex-wrap items-center gap-2.5 mt-3">
+        <button
+          v-if="table?.hasFilters"
+          type="button"
+          class="px-3 py-[7px] border border-field rounded-full text-[13px] text-fg-2 hover:bg-hover"
+          @click="table?.clearFilters()"
+        >
+          {{ filterCount === 1 ? '1 column filter' : `${filterCount} column filters` }} · Clear
+        </button>
+        <app-switch
+          :model-value="!draft.isAuto"
+          :title="orderHint"
+          class="ml-auto"
+          @update:model-value="draft.setMode($event)"
+        >
+          Custom load order
+        </app-switch>
+      </div>
+
+      <div class="mt-3">
+        <table-mods
+          ref="table"
+          v-model:filters="filters"
+          v-model:sorting="sorting"
+          :loading="gameStore.fetchStatus === 'pending' && !draft.totalCount"
+          @add-mods="addingMods = true"
+        />
+      </div>
+
+      <mods-edit-bar />
+    </template>
+
+    <div v-else-if="gameStore.fetchStatus !== 'pending'" class="py-12 px-6 border border-dashed border-line-3 rounded-[14px] text-center text-muted">
+      <p class="m-0 mb-1.5 text-fg font-semibold">
+        {{ gameStore.selectedGame ? 'No profile yet' : 'No game selected' }}
+      </p>
+      <p class="m-0 mb-3.5">
+        {{ gameStore.selectedGame ? 'Create a profile to choose which mods load.' : 'Pick a game in the sidebar, or check its folders in Settings.' }}
+      </p>
+      <app-button v-if="gameStore.selectedGame" variant="secondary" @click="creating = true">
+        New profile
+      </app-button>
     </div>
 
-    <table-mods
-      v-if="gameStore.selectedGame"
-      :loading="gameStore.fetchStatus === 'pending' && !gameStore.getProfileMods.length"
-      :list="gameStore.getProfileMods"
-      :profile="gameStore.getProfile"
-      :game-id="gameStore.selectedGame"
-    />
+    <dialog-add-mods v-model:open="addingMods" />
+    <dialog-link-group v-model:open="linking" />
+    <dialog-new-profile v-model:open="creating" />
   </div>
 </template>
 
 <script setup lang="ts">
-const gameStore = useGameStore()
-const { t } = useI18n()
+import type { SortingState } from '@tanstack/vue-table'
+import type { ModFilters } from '~/components/TableMods.vue'
 
-const getGameLabel = computed(() => gameStore.selectedGame
-  ? t(`games.${gameStore.selectedGame}`)
-  : 'No game selected')
-const getProfileLabel = computed(() => gameStore.getProfile?.name ?? 'No profile selected')
+const gameStore = useGameStore()
+const draft = useDraftStore()
+
+const addingMods = ref(false)
+const linking = ref(false)
+const creating = ref(false)
+
+const table = useTemplateRef('table')
+
+const filters = ref<ModFilters>({
+  status: 'all',
+  position: '',
+  query: '',
+  source: 'all',
+  dateFrom: '',
+  dateTo: '',
+  groups: [],
+})
+const sorting = ref<SortingState>([
+  { id: 'load', desc: false },
+])
+const showAllLinked = ref(false)
+
+const linked = computed(() => draft.working.groups.flatMap((id) => {
+  const group = gameStore.getGroups.find(g => g.id === id)
+  return group
+    ? [group]
+    : []
+}))
+
+const linkedShown = computed(() => showAllLinked.value || linked.value.length <= 4
+  ? linked.value
+  : linked.value.slice(0, 3))
+
+const filterCount = computed(() => {
+  const f = filters.value
+  return [
+    f.status !== 'all',
+    !!f.position.trim(),
+    !!f.query.trim(),
+    f.source !== 'all',
+    !!(f.dateFrom || f.dateTo),
+    f.groups.length > 0,
+  ]
+    .filter(Boolean)
+    .length
+})
+
+const orderHint = computed(() => {
+  if (draft.isAuto)
+    return 'Sorted by file name, the same way the game loads them. Mods higher up load first.'
+  return table.value?.canReorder
+    ? 'Drag rows, or select one and press Alt + ↑ / ↓. Mods higher up load first.'
+    : 'To reorder, sort by # (ascending) and clear search and column filters.'
+})
 </script>
