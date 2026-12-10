@@ -158,24 +158,43 @@ fn link_mods(
         }
     }
 
+    let mut seen = std::collections::HashSet::new();
     let mut load_names = Vec::with_capacity(mods.len());
     for m in mods {
         let file_name = format!("{}.pack", m.name);
+        if !seen.insert(file_name.to_lowercase()) {
+            log::warn!(
+                "Skipping {}: another enabled pack is already loaded as {}",
+                m.path.display(),
+                file_name
+            );
+            continue;
+        }
         if game_data_dir.is_some() && m.path.parent() == game_data_dir {
             load_names.push(file_name);
             continue;
         }
         // Feral lower-cases everything it links into the VFS; do the same so names
         // resolve identically on case-sensitive file systems.
-        let link = vfs_mods_dir.join(file_name.to_lowercase());
-        std::os::unix::fs::symlink(&m.path, &link).map_err(|e| {
-            format!(
-                "Couldn't link {} to {}: {e}",
-                m.path.display(),
-                link.display()
-            )
-        })?;
-        load_names.push(file_name.to_lowercase());
+        let load_name = file_name.to_lowercase();
+        let link = vfs_mods_dir.join(&load_name);
+        if link.symlink_metadata().is_ok() {
+            // A real file the user put there (we just removed every symlink).
+            log::warn!(
+                "{} already exists in Feral's mods folder, loading it instead of {}",
+                link.display(),
+                m.path.display()
+            );
+        } else {
+            std::os::unix::fs::symlink(&m.path, &link).map_err(|e| {
+                format!(
+                    "Couldn't link {} to {}: {e}",
+                    m.path.display(),
+                    link.display()
+                )
+            })?;
+        }
+        load_names.push(load_name);
     }
     Ok(load_names)
 }
@@ -312,6 +331,40 @@ mod tests {
         assert_eq!(names, ["shop.pack", "Local.pack"]);
         assert!(vfs.join("shop.pack").is_symlink());
         assert!(!vfs.join("old.pack").exists());
+        assert!(vfs.join("user.pack").is_file());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn name_collisions_dont_fail_the_launch() {
+        let root = std::env::temp_dir().join(format!("feral-collide-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (one, two, vfs) = (root.join("111"), root.join("222"), root.join("vfs"));
+        for dir in [&one, &two, &vfs] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(one.join("Shop.pack"), "").unwrap();
+        std::fs::write(two.join("shop.pack"), "").unwrap();
+        std::fs::write(vfs.join("user.pack"), "").unwrap();
+
+        let m = |name: &str, dir: &Path| Mod {
+            name: name.to_string(),
+            path: dir.join(format!("{name}.pack")),
+            order: 0,
+            from_steam_workshop: true,
+        };
+        let names = link_mods(
+            &[m("Shop", &one), m("shop", &two), m("user", &two)],
+            &vfs,
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(names, ["shop.pack", "user.pack"]);
+        assert_eq!(
+            std::fs::read_link(vfs.join("shop.pack")).unwrap(),
+            one.join("Shop.pack")
+        );
         assert!(vfs.join("user.pack").is_file());
         std::fs::remove_dir_all(&root).unwrap();
     }
