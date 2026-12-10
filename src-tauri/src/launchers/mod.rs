@@ -63,8 +63,9 @@ pub(crate) fn kill_tracked_game(
     Ok(())
 }
 
-/// Pick the right launcher for this platform and install.
-pub(crate) async fn create(
+/// Pick the right launcher for this platform and install. Blocking (the Proton launcher
+/// may download umu-launcher), so call it off the async runtime.
+pub(crate) fn create(
     app_handle: &tauri::AppHandle,
     game_id: SupportedGames,
     game_path: &Path,
@@ -73,7 +74,7 @@ pub(crate) async fn create(
     {
         let _ = (game_id, game_path);
         log::info!("Initializing windows game launcher");
-        Ok(Box::new(windows::WindowsLauncher::new(app_handle).await))
+        Ok(Box::new(windows::WindowsLauncher::new(app_handle)))
     }
 
     #[cfg(target_os = "macos")]
@@ -97,7 +98,7 @@ pub(crate) async fn create(
             ))))
         } else {
             log::info!("Initializing linux (Proton) game launcher");
-            Ok(Box::new(linux::LinuxLauncher::new(app_handle).await?))
+            Ok(Box::new(linux::LinuxLauncher::new(app_handle)?))
         }
     }
 }

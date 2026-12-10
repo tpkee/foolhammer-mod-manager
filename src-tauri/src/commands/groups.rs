@@ -3,7 +3,7 @@ use crate::{
     mods::pack,
     stores::games::{GameStore, Group, Profile, ProfileModInfo, Store},
     supported_games::SupportedGames,
-    utils::{ErrorCode, steam::SteamConfig},
+    utils::{AppError, steam::SteamConfig},
 };
 use std::collections::HashSet;
 
@@ -11,18 +11,21 @@ use std::collections::HashSet;
 pub async fn create_group(
     app_handle: tauri::AppHandle,
     payload: GroupRequestDto,
-) -> Result<serde_json::Value, ErrorCode> {
+) -> Result<Group, AppError> {
     let game_id = payload.game_id;
 
-    Group::get_all(&app_handle, game_id, |groups| {
+    Group::get_all(&app_handle, game_id, move |groups| {
         if groups.iter().any(|g| g.name == payload.name) {
-            return Err(ErrorCode::Conflict);
+            return Err(AppError::conflict(format!(
+                "A group named '{}' already exists",
+                payload.name
+            )));
         }
 
         let group: Group = Group::from(payload);
         groups.push(group.clone());
 
-        Ok(serde_json::json!(group))
+        Ok(group)
     })
     .await
 }
@@ -32,15 +35,15 @@ pub async fn update_group(
     app_handle: tauri::AppHandle,
     group_id: uuid::Uuid,
     mut payload: GroupRequestDto,
-) -> Result<serde_json::Value, ErrorCode> {
+) -> Result<Group, AppError> {
     let game_id = payload.game_id;
 
-    Group::get(&app_handle, game_id, group_id, |group| {
+    Group::get(&app_handle, game_id, group_id, move |group| {
         payload.id = Some(group_id);
 
         *group = Group::from(payload);
 
-        Ok(serde_json::json!(group))
+        Ok(group.clone())
     })
     .await
 }
@@ -50,24 +53,26 @@ pub async fn rename_group(
     app_handle: tauri::AppHandle,
     game_id: SupportedGames,
     group_id: uuid::Uuid,
-    new_name: &str,
-) -> Result<serde_json::Value, ErrorCode> {
-    Group::get_all(&app_handle, game_id, |groups| {
+    new_name: String,
+) -> Result<Group, AppError> {
+    Group::get_all(&app_handle, game_id, move |groups| {
         if groups
             .iter()
             .any(|g| g.name == new_name && g.id != group_id)
         {
-            return Err(ErrorCode::Conflict);
+            return Err(AppError::conflict(format!(
+                "A group named '{new_name}' already exists"
+            )));
         }
 
         let group = groups
             .iter_mut()
             .find(|g| g.id == group_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| group_not_found(group_id))?;
 
-        group.name = new_name.to_string();
+        group.name = new_name;
 
-        Ok(serde_json::json!(&*group))
+        Ok(group.clone())
     })
     .await
 }
@@ -77,13 +82,13 @@ pub async fn delete_group(
     app_handle: tauri::AppHandle,
     game_id: SupportedGames,
     group_id: uuid::Uuid,
-) -> Result<(), ErrorCode> {
-    GameStore::get(&app_handle, game_id, |game| {
+) -> Result<(), AppError> {
+    GameStore::get(&app_handle, game_id, move |game| {
         let idx = game
             .groups
             .iter()
             .position(|g| g.id == group_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| group_not_found(group_id))?;
 
         for profile in game.profiles.iter_mut() {
             profile_unlink_group(profile, group_id);
@@ -102,15 +107,15 @@ pub async fn set_group_mods(
     game_id: SupportedGames,
     group_id: uuid::Uuid,
     mods: Vec<String>,
-) -> Result<serde_json::Value, ErrorCode> {
+) -> Result<Vec<String>, AppError> {
     let steam_config = SteamConfig::from_app_handle(&app_handle)?;
 
-    GameStore::get(&app_handle, game_id, |game| {
+    GameStore::get(&app_handle, game_id, move |game| {
         let group = game
             .groups
             .iter_mut()
             .find(|g| g.id == group_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| group_not_found(group_id))?;
 
         let old_mods = std::mem::replace(&mut group.mods, mods.clone());
         let added: Vec<String> = mods
@@ -121,7 +126,7 @@ pub async fn set_group_mods(
         let removed: Vec<String> = old_mods.into_iter().filter(|m| !mods.contains(m)).collect();
 
         if added.is_empty() && removed.is_empty() {
-            return Ok(serde_json::json!(&group.mods));
+            return Ok(group.mods.clone());
         }
 
         let available_mod_names: HashSet<String> = if !added.is_empty() {
@@ -151,8 +156,8 @@ pub async fn set_group_mods(
             .groups
             .iter()
             .find(|g| g.id == group_id)
-            .ok_or(ErrorCode::NotFound)?;
-        Ok(serde_json::json!(&group.mods))
+            .ok_or_else(|| group_not_found(group_id))?;
+        Ok(group.mods.clone())
     })
     .await
 }
@@ -163,15 +168,15 @@ pub async fn add_group_mods(
     game_id: SupportedGames,
     group_id: uuid::Uuid,
     mods: Vec<String>,
-) -> Result<serde_json::Value, ErrorCode> {
+) -> Result<Vec<String>, AppError> {
     let steam_config = SteamConfig::from_app_handle(&app_handle)?;
 
-    GameStore::get(&app_handle, game_id, |game| {
+    GameStore::get(&app_handle, game_id, move |game| {
         let group = game
             .groups
             .iter_mut()
             .find(|g| g.id == group_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| group_not_found(group_id))?;
 
         let added: Vec<String> = mods
             .iter()
@@ -180,7 +185,7 @@ pub async fn add_group_mods(
             .collect();
 
         if added.is_empty() {
-            return Ok(serde_json::json!(&group.mods));
+            return Ok(group.mods.clone());
         }
 
         let workshop_path = steam_config.retrieve_steam_workshop_path(game.game_id);
@@ -205,7 +210,7 @@ pub async fn add_group_mods(
 
         group.mods.extend(added);
 
-        Ok(serde_json::json!(&group.mods))
+        Ok(group.mods.clone())
     })
     .await
 }
@@ -216,13 +221,13 @@ pub async fn remove_group_mods(
     game_id: SupportedGames,
     group_id: uuid::Uuid,
     mods: Vec<String>,
-) -> Result<serde_json::Value, ErrorCode> {
-    GameStore::get(&app_handle, game_id, |game| {
+) -> Result<Vec<String>, AppError> {
+    GameStore::get(&app_handle, game_id, move |game| {
         let group = game
             .groups
             .iter_mut()
             .find(|g| g.id == group_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| group_not_found(group_id))?;
 
         let removed: Vec<String> = mods
             .iter()
@@ -239,7 +244,7 @@ pub async fn remove_group_mods(
 
         group.mods.retain(|m| !removed.contains(m));
 
-        Ok(serde_json::json!(&group.mods))
+        Ok(group.mods.clone())
     })
     .await
 }
@@ -250,15 +255,15 @@ pub async fn add_group_profile(
     game_id: SupportedGames,
     group_id: uuid::Uuid,
     profile_id: uuid::Uuid,
-) -> Result<serde_json::Value, ErrorCode> {
+) -> Result<Profile, AppError> {
     let steam_config = SteamConfig::from_app_handle(&app_handle)?;
 
-    GameStore::get(&app_handle, game_id, |game| {
+    GameStore::get(&app_handle, game_id, move |game| {
         let group = game
             .groups
             .iter()
             .find(|g| g.id == group_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| group_not_found(group_id))?;
 
         let group_mods = group.mods.clone();
 
@@ -266,10 +271,10 @@ pub async fn add_group_profile(
             .profiles
             .iter_mut()
             .find(|p| p.id == profile_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| profile_not_found(profile_id))?;
 
         if profile.groups.contains(&group_id) {
-            return Ok(serde_json::json!(&*profile));
+            return Ok(profile.clone());
         }
         profile.groups.push(group_id);
 
@@ -286,7 +291,7 @@ pub async fn add_group_profile(
             }
         }
 
-        Ok(serde_json::json!(&*profile))
+        Ok(profile.clone())
     })
     .await
 }
@@ -297,15 +302,15 @@ pub async fn remove_group_profile(
     game_id: SupportedGames,
     group_id: uuid::Uuid,
     profile_id: uuid::Uuid,
-) -> Result<serde_json::Value, ErrorCode> {
-    Profile::get(&app_handle, game_id, profile_id, |profile| {
+) -> Result<Profile, AppError> {
+    Profile::get(&app_handle, game_id, profile_id, move |profile| {
         if !profile.groups.contains(&group_id) {
-            return Ok(serde_json::json!(&*profile));
+            return Ok(profile.clone());
         }
 
         profile_unlink_group(profile, group_id);
 
-        Ok(serde_json::json!(&*profile))
+        Ok(profile.clone())
     })
     .await
 }
@@ -316,15 +321,15 @@ pub async fn set_groups_profile(
     game_id: SupportedGames,
     profile_id: uuid::Uuid,
     groups: Vec<uuid::Uuid>,
-) -> Result<serde_json::Value, ErrorCode> {
+) -> Result<Profile, AppError> {
     let steam_config = SteamConfig::from_app_handle(&app_handle)?;
 
-    GameStore::get(&app_handle, game_id, |game| {
+    GameStore::get(&app_handle, game_id, move |game| {
         let profile = game
             .profiles
             .iter()
             .find(|p| p.id == profile_id)
-            .ok_or(ErrorCode::NotFound)?;
+            .ok_or_else(|| profile_not_found(profile_id))?;
 
         let old_groups = profile.groups.clone();
         let groups_to_add: Vec<uuid::Uuid> = groups
@@ -353,7 +358,7 @@ pub async fn set_groups_profile(
                 .groups
                 .iter()
                 .find(|g| g.id == group_id)
-                .ok_or(ErrorCode::NotFound)?
+                .ok_or_else(|| group_not_found(group_id))?
                 .mods
                 .clone();
 
@@ -386,7 +391,7 @@ pub async fn set_groups_profile(
         }
 
         let profile = game.profiles.iter().find(|p| p.id == profile_id).unwrap();
-        Ok(serde_json::json!(profile))
+        Ok(profile.clone())
     })
     .await
 }
@@ -438,4 +443,12 @@ fn profile_unlink_group(profile: &mut Profile, group_id: uuid::Uuid) {
 
         true
     })
+}
+
+fn group_not_found(group_id: uuid::Uuid) -> AppError {
+    AppError::not_found(format!("Group {group_id} not found"))
+}
+
+fn profile_not_found(profile_id: uuid::Uuid) -> AppError {
+    AppError::not_found(format!("Profile {profile_id} not found"))
 }

@@ -5,16 +5,21 @@ use crate::{
     resolve_existing_path,
     stores::StoreDocument,
     supported_games::SupportedGames,
-    utils::{self, ErrorCode, path::retrieve_saves_absolute_path, steam::SteamConfig},
+    utils::{self, AppError, path::retrieve_saves_absolute_path, steam::SteamConfig},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
-use tauri::Wry;
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{Arc, LazyLock},
+};
+use tauri::{Wry, async_runtime::Mutex};
+use tauri_plugin_store::StoreExt;
 
 impl StoreDocument for GameStore {}
 
-pub(crate) trait Store<T> {
+pub(crate) trait Store<T: 'static>: 'static {
     fn id(item: &T) -> uuid::Uuid;
     fn collection_mut(game: &mut GameStore) -> &mut Vec<T>;
 
@@ -22,11 +27,15 @@ pub(crate) trait Store<T> {
         app_handle: &tauri::AppHandle,
         game_id: SupportedGames,
         f: F,
-    ) -> Result<R, ErrorCode>
+    ) -> Result<R, AppError>
     where
-        F: FnOnce(&mut Vec<T>) -> Result<R, ErrorCode>,
+        F: FnOnce(&mut Vec<T>) -> Result<R, AppError> + Send + 'static,
+        R: Send + 'static,
     {
-        GameStore::get(app_handle, game_id, |game| f(Self::collection_mut(game))).await
+        GameStore::get(app_handle, game_id, move |game| {
+            f(Self::collection_mut(game))
+        })
+        .await
     }
 
     async fn get<F, R>(
@@ -34,19 +43,34 @@ pub(crate) trait Store<T> {
         game_id: SupportedGames,
         lookup_id: uuid::Uuid,
         f: F,
-    ) -> Result<R, ErrorCode>
+    ) -> Result<R, AppError>
     where
-        F: FnOnce(&mut T) -> Result<R, ErrorCode>,
+        F: FnOnce(&mut T) -> Result<R, AppError> + Send + 'static,
+        R: Send + 'static,
     {
-        Self::get_all(app_handle, game_id, |items| {
-            items
+        Self::get_all(app_handle, game_id, move |items| {
+            let item = items
                 .iter_mut()
                 .find(|item| Self::id(item) == lookup_id)
-                .ok_or(ErrorCode::NotFound)
-                .and_then(f)
+                .ok_or_else(|| AppError::not_found(format!("No item with id {lookup_id}")))?;
+            f(item)
         })
         .await
     }
+}
+
+/// One lock per game, held for the whole read-modify-write of its store so concurrent
+/// commands (and background tasks) can't overwrite each other's changes.
+fn game_lock(game_id: SupportedGames) -> Arc<Mutex<()>> {
+    static LOCKS: LazyLock<std::sync::Mutex<HashMap<u32, Arc<Mutex<()>>>>> =
+        LazyLock::new(Default::default);
+
+    LOCKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .entry(game_id.into())
+        .or_default()
+        .clone()
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -155,36 +179,60 @@ impl GameStore {
     pub fn get_store(
         app_handle: &tauri::AppHandle,
         game_id: SupportedGames,
-    ) -> Result<Arc<tauri_plugin_store::Store<Wry>>, ErrorCode> {
-        let steam_config = SteamConfig::from_app_handle(app_handle)?;
-        let default_game = Self::new_game(game_id, &steam_config)
-            .unwrap_or_else(|| Self {
-                game_id,
-                game_path: PathBuf::new(),
-                saves_path: None,
-                mods_path: PathBuf::new(),
-                profiles: vec![],
-                groups: vec![],
-                default_profile: None,
-                mod_custom_names: HashMap::new(),
-            })
-            .to_map()
-            .or(Err(ErrorCode::InternalError))?;
-
+    ) -> Result<Arc<tauri_plugin_store::Store<Wry>>, AppError> {
         let game_conf_path =
             utils::path::generate_store_path(app_handle, &format!("{}.json", game_id));
+
+        // Already loaded this session: the plugin keeps it in memory.
+        if let Some(store) = app_handle.get_store(&game_conf_path) {
+            return Ok(store);
+        }
+
+        // Defaults only fill keys the file doesn't have, so the full default game (Steam
+        // lookup, mod scan, pack parsing) is only worth building when there's no usable file.
+        let defaults = if Self::is_complete_store_file(&game_conf_path) {
+            Self::blank(game_id)
+        } else {
+            log::info!("No usable store for game {}, detecting defaults", game_id);
+            let steam_config = SteamConfig::from_app_handle(app_handle)?;
+            Self::new_game(game_id, &steam_config).unwrap_or_else(|| Self::blank(game_id))
+        };
+        let defaults = defaults
+            .to_map()
+            .map_err(|e| AppError::internal(format!("Failed to serialize game defaults: {e}")))?;
+
         log::debug!(
             "Game store path for {}: {}",
             game_id,
             game_conf_path.display()
         );
 
-        let store = tauri_plugin_store::StoreBuilder::new(app_handle, game_conf_path)
-            .defaults(default_game)
+        tauri_plugin_store::StoreBuilder::new(app_handle, game_conf_path)
+            .defaults(defaults)
             .build()
-            .or(Err(ErrorCode::InternalError))?;
+            .map_err(|e| {
+                AppError::internal(format!("Failed to open the store for game {game_id}: {e}"))
+            })
+    }
 
-        Ok(store)
+    /// Whether the store file exists and has every field, so defaults would never show.
+    fn is_complete_store_file(path: &Path) -> bool {
+        std::fs::read(path)
+            .ok()
+            .is_some_and(|bytes| serde_json::from_slice::<GameStore>(&bytes).is_ok())
+    }
+
+    fn blank(game_id: SupportedGames) -> Self {
+        Self {
+            game_id,
+            game_path: PathBuf::new(),
+            saves_path: None,
+            mods_path: PathBuf::new(),
+            profiles: vec![],
+            groups: vec![],
+            default_profile: None,
+            mod_custom_names: HashMap::new(),
+        }
     }
 
     fn new_game(game_id: SupportedGames, steam_config: &SteamConfig) -> Option<Self> {
@@ -250,13 +298,47 @@ impl GameStore {
         })
     }
 
+    /// Read, modify and save the game's store. Holds the game's lock throughout and runs
+    /// the work on a blocking thread.
     pub async fn get<F, R>(
         app_handle: &tauri::AppHandle,
         game_id: SupportedGames,
         f: F,
-    ) -> Result<R, ErrorCode>
+    ) -> Result<R, AppError>
     where
-        F: FnOnce(&mut GameStore) -> Result<R, ErrorCode>,
+        F: FnOnce(&mut GameStore) -> Result<R, AppError> + Send + 'static,
+        R: Send + 'static,
+    {
+        let lock = game_lock(game_id);
+        let _guard = lock.lock().await;
+
+        let app_handle = app_handle.clone();
+        tauri::async_runtime::spawn_blocking(move || Self::modify(&app_handle, game_id, f))
+            .await
+            .map_err(|e| AppError::internal(format!("Game store task failed: {e}")))?
+    }
+
+    /// [`GameStore::get`] for code that already runs on a blocking thread.
+    pub fn get_blocking<F, R>(
+        app_handle: &tauri::AppHandle,
+        game_id: SupportedGames,
+        f: F,
+    ) -> Result<R, AppError>
+    where
+        F: FnOnce(&mut GameStore) -> Result<R, AppError>,
+    {
+        let lock = game_lock(game_id);
+        let _guard = lock.blocking_lock();
+        Self::modify(app_handle, game_id, f)
+    }
+
+    fn modify<F, R>(
+        app_handle: &tauri::AppHandle,
+        game_id: SupportedGames,
+        f: F,
+    ) -> Result<R, AppError>
+    where
+        F: FnOnce(&mut GameStore) -> Result<R, AppError>,
     {
         let store = GameStore::get_store(app_handle, game_id)?;
         let before: serde_json::Map<String, Value> = store.entries().into_iter().collect();
@@ -269,10 +351,37 @@ impl GameStore {
         }
 
         store.save().map_err(|e| {
-            log::error!("Failed to save game store for {}: {:?}", game_id, e);
-            ErrorCode::InternalError
+            AppError::internal(format!("Failed to save game store for {game_id}: {e}"))
         })?;
 
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_complete_store_file_skips_detection() {
+        let dir = std::env::temp_dir().join(format!("game-store-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("1142710.json");
+
+        assert!(!GameStore::is_complete_store_file(&path), "missing file");
+
+        let game = GameStore::blank(SupportedGames::Warhammer3);
+        std::fs::write(&path, serde_json::to_vec(&game).unwrap()).unwrap();
+        assert!(GameStore::is_complete_store_file(&path), "complete file");
+
+        let mut partial = serde_json::to_value(&game).unwrap();
+        partial.as_object_mut().unwrap().remove("profiles");
+        std::fs::write(&path, serde_json::to_vec(&partial).unwrap()).unwrap();
+        assert!(!GameStore::is_complete_store_file(&path), "missing a field");
+
+        std::fs::write(&path, b"{ not json").unwrap();
+        assert!(!GameStore::is_complete_store_file(&path), "corrupt file");
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

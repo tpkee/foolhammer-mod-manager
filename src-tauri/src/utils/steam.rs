@@ -6,7 +6,7 @@ use tauri::Emitter;
 use crate::{
     defaults::system::STEAMDIR_INSTANCE, mods::pack::ModPack, resolve_existing_path,
     stores::StoreDocument, stores::games::GameStore, stores::settings::SettingsStore,
-    supported_games::SupportedGames, utils::ErrorCode,
+    supported_games::SupportedGames, utils::AppError,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -32,7 +32,7 @@ impl SteamConfig {
         config
     }
 
-    pub fn from_app_handle(app_handle: &tauri::AppHandle) -> Result<Self, ErrorCode> {
+    pub fn from_app_handle(app_handle: &tauri::AppHandle) -> Result<Self, AppError> {
         let store = SettingsStore::get_store(app_handle)?;
         let settings = SettingsStore::read(&store)?;
         Ok(Self::from_settings(&settings))
@@ -135,7 +135,7 @@ impl SteamConfig {
 
     /// Ensure the Steam client is running, starting it if necessary. This is a
     /// prerequisite for any steamworks call. A no-op when Steam is already up.
-    pub fn run_steam(&self) -> Result<(), ErrorCode> {
+    pub fn run_steam(&self) -> Result<(), AppError> {
         if crate::launchers::process_running("steam") {
             log::trace!("Steam already running");
             return Ok(());
@@ -146,23 +146,21 @@ impl SteamConfig {
     }
 
     #[cfg(target_os = "windows")]
-    fn spawn_steam(&self) -> Result<(), ErrorCode> {
+    fn spawn_steam(&self) -> Result<(), AppError> {
         use std::os::windows::process::CommandExt;
 
         const DETACHED_PROCESS: u32 = 0x00000008;
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x00000200;
 
-        let steam_path = self.get_steam_path().ok_or_else(|| {
-            log::error!("Cannot launch Steam: Steam isn't installed");
-            ErrorCode::NotFound
-        })?;
+        let steam_path = self
+            .get_steam_path()
+            .ok_or_else(|| AppError::not_found("Cannot launch Steam: Steam isn't installed"))?;
 
         let steam_exe = resolve_existing_path!(&steam_path, "steam.exe").ok_or_else(|| {
-            log::error!(
+            AppError::not_found(format!(
                 "Cannot launch Steam: steam.exe not found under {}",
                 steam_path.display()
-            );
-            ErrorCode::NotFound
+            ))
         })?;
 
         log::info!("Steam executable: {}", steam_exe.display());
@@ -170,20 +168,16 @@ impl SteamConfig {
         std::process::Command::new(&steam_exe)
             .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
             .spawn()
-            .map_err(|e| {
-                log::error!("Failed to launch Steam: {:?}", e);
-                ErrorCode::InternalError
-            })?;
+            .map_err(|e| AppError::internal(format!("Failed to launch Steam: {e}")))?;
 
         Ok(())
     }
 
     #[cfg(target_os = "linux")]
-    fn spawn_steam(&self) -> Result<(), ErrorCode> {
-        std::process::Command::new("steam").spawn().map_err(|e| {
-            log::error!("Failed to launch Steam: {:?}", e);
-            ErrorCode::InternalError
-        })?;
+    fn spawn_steam(&self) -> Result<(), AppError> {
+        std::process::Command::new("steam")
+            .spawn()
+            .map_err(|e| AppError::internal(format!("Failed to launch Steam: {e}")))?;
 
         // Steam is eepy on a cold start; give it a moment before callers query it.
         std::thread::sleep(std::time::Duration::from_secs(10));
@@ -192,15 +186,12 @@ impl SteamConfig {
     }
 
     #[cfg(target_os = "macos")]
-    fn spawn_steam(&self) -> Result<(), ErrorCode> {
+    fn spawn_steam(&self) -> Result<(), AppError> {
         // `-g` keeps Steam in the background; the game window is what the user wants to see.
         std::process::Command::new("open")
             .args(["-g", "-a", "Steam"])
             .spawn()
-            .map_err(|e| {
-                log::error!("Failed to launch Steam: {:?}", e);
-                ErrorCode::InternalError
-            })?;
+            .map_err(|e| AppError::internal(format!("Failed to launch Steam: {e}")))?;
 
         std::thread::sleep(std::time::Duration::from_secs(10));
 
@@ -239,7 +230,9 @@ impl SteamConfig {
 /// This is best-effort and cosmetic: any failure (no workshop path, Steam can't
 /// be started, query fails) is logged and ignored — mods still load with their
 /// pack-name fallback.
-pub async fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_id: SupportedGames) {
+///
+/// Blocking (it may start Steam and wait for it): run it on a blocking thread.
+pub fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_id: SupportedGames) {
     let steam_config = match SteamConfig::from_app_handle(app_handle) {
         Ok(config) => config,
         Err(e) => {
@@ -284,11 +277,7 @@ pub async fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_i
     }
 
     let ids: Vec<u64> = pending.iter().map(|(_, id)| *id).collect();
-    let titles = tauri::async_runtime::spawn_blocking(move || {
-        crate::utils::steam_client::fetch_workshop_titles(game_id, ids)
-    })
-    .await
-    .unwrap_or_default();
+    let titles = crate::utils::steam_client::fetch_workshop_titles(game_id, ids);
 
     // Map fetched titles back to pack names.
     let resolved: Vec<(String, String)> = pending
@@ -300,14 +289,13 @@ pub async fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_i
         return;
     }
 
-    let persisted = GameStore::get(app_handle, game_id, |game| {
+    let persisted = GameStore::get_blocking(app_handle, game_id, |game| {
         for (name, title) in resolved {
             // Re-check at write time in case a name was set concurrently.
             game.mod_custom_names.entry(name).or_insert(title);
         }
         Ok(())
-    })
-    .await;
+    });
 
     match persisted {
         // Names changed; ask the frontend to reload so they appear without the user

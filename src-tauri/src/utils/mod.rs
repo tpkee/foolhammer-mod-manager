@@ -7,12 +7,67 @@ pub mod path;
 pub mod steam;
 pub mod steam_client;
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum ErrorCode {
     NotFound = 404,
     InternalError = 500,
     Conflict = 409,
 }
+
+/// The error commands return to the frontend: a code to branch on and a message that
+/// says what actually went wrong. Serialized as `{ "code": "NotFound", "message": "..." }`.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AppError {
+    pub code: ErrorCode,
+    pub message: String,
+}
+
+impl AppError {
+    pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
+        let error = Self {
+            code,
+            message: message.into(),
+        };
+        if code == ErrorCode::InternalError {
+            log::error!("{}", error.message);
+        }
+        error
+    }
+
+    pub fn not_found(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::NotFound, message)
+    }
+
+    pub fn conflict(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::Conflict, message)
+    }
+
+    pub fn internal(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::InternalError, message)
+    }
+}
+
+impl From<ErrorCode> for AppError {
+    fn from(code: ErrorCode) -> Self {
+        let message = match code {
+            ErrorCode::NotFound => "Not found",
+            ErrorCode::Conflict => "Conflict",
+            ErrorCode::InternalError => "Internal error",
+        };
+        Self {
+            code,
+            message: message.to_string(),
+        }
+    }
+}
+
+impl std::fmt::Display for AppError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}: {}", self.code, self.message)
+    }
+}
+
+impl std::error::Error for AppError {}
 
 enum DownloadEvent {
     Error,
@@ -30,7 +85,8 @@ impl DownloadEvent {
     }
 }
 
-pub async fn download(
+/// Blocking download; call it from a blocking context (e.g. `spawn_blocking`).
+pub fn download(
     app_handle: &tauri::AppHandle,
     url: &str,
     name: &str,

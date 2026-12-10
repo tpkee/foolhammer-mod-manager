@@ -2,14 +2,14 @@ use crate::{
     commands::helpers::get_game_response_from_store,
     defaults::games::{DefaultGameInfo, SUPPORTED_GAMES},
     dto::games::{GameRequestDto, GameResponseDto},
-    join_path, launchers, mods,
+    join_path,
+    launchers::{self, GameManager},
+    mods,
     state::{AppState, GameStatus, State},
-    stores::games::{GameStore, Profile, Store},
+    stores::games::GameStore,
     supported_games::SupportedGames,
-    utils::ErrorCode,
+    utils::AppError,
 };
-
-use std::collections::HashMap;
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -33,12 +33,12 @@ pub fn check_path_exists(path: &str) -> bool {
 
 #[tauri::command]
 
-pub fn get_supported_games() -> serde_json::Value {
-    serde_json::json!(SUPPORTED_GAMES.map(|game| game.game_id))
+pub fn get_supported_games() -> Vec<SupportedGames> {
+    SUPPORTED_GAMES.iter().map(|game| game.game_id).collect()
 }
 
 #[tauri::command]
-pub fn get_installed_games(app_handle: tauri::AppHandle) -> Result<Vec<SupportedGames>, ErrorCode> {
+pub fn get_installed_games(app_handle: tauri::AppHandle) -> Result<Vec<SupportedGames>, AppError> {
     let steam_config = crate::utils::steam::SteamConfig::from_app_handle(&app_handle)?;
 
     Ok(SUPPORTED_GAMES
@@ -53,8 +53,9 @@ pub fn get_installed_games(app_handle: tauri::AppHandle) -> Result<Vec<Supported
 
 #[tauri::command]
 
-pub fn get_saves(game_id: SupportedGames) -> Result<Vec<String>, ErrorCode> {
-    let game_info = DefaultGameInfo::find_by_id(game_id).ok_or(ErrorCode::NotFound)?;
+pub fn get_saves(game_id: SupportedGames) -> Result<Vec<String>, AppError> {
+    let game_info = DefaultGameInfo::find_by_id(game_id)
+        .ok_or_else(|| AppError::not_found(format!("Unsupported game {game_id}")))?;
 
     let saves_path = PathBuf::from(&game_info.saves_path);
 
@@ -65,14 +66,18 @@ pub fn get_saves(game_id: SupportedGames) -> Result<Vec<String>, ErrorCode> {
             saves_path.display()
         );
 
-        return Err(ErrorCode::NotFound);
+        return Err(AppError::not_found(format!(
+            "Saves folder not found: {}",
+            saves_path.display()
+        )));
     }
 
     let entries = std::fs::read_dir(&saves_path)
         .map_err(|e| {
-            log::warn!("Failed to read saves directory {:?}: {:?}", saves_path, e);
-
-            ErrorCode::InternalError
+            AppError::internal(format!(
+                "Failed to read saves directory {}: {e}",
+                saves_path.display()
+            ))
         })?
         .filter_map(|entry| {
             entry.ok().and_then(|e| {
@@ -93,7 +98,7 @@ pub fn get_saves(game_id: SupportedGames) -> Result<Vec<String>, ErrorCode> {
 pub async fn stop_game<'a>(
     app_handler: tauri::AppHandle,
     state: AppState<'a>,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     log::info!("stop_game requested");
 
     let mut local_state = state.lock().await;
@@ -101,16 +106,12 @@ pub async fn stop_game<'a>(
     local_state.set_game_status(&app_handler, GameStatus::Idle);
 
     let Some(mut runner) = local_state.game_runner.take() else {
-        log::error!("stop_game: no game runner active");
-
-        return Err(ErrorCode::InternalError);
+        return Err(AppError::internal("stop_game: no game runner active"));
     };
 
-    runner.kill_game().map_err(|e| {
-        log::error!("stop_game: kill failed: {:?}", e);
-
-        ErrorCode::InternalError
-    })?;
+    runner
+        .kill_game()
+        .map_err(|e| AppError::internal(format!("Failed to stop the game: {e}")))?;
 
     log::info!("stop_game: game process stopped");
 
@@ -128,8 +129,8 @@ pub async fn start_game<'a>(
 
     profile_id: uuid::Uuid,
 
-    save_name: Option<&str>,
-) -> Result<(), ErrorCode> {
+    save_name: Option<String>,
+) -> Result<(), AppError> {
     log::info!(
         "start_game: game={:?}, profile={}, save_name={:?}",
         game_id,
@@ -137,33 +138,53 @@ pub async fn start_game<'a>(
         save_name
     );
 
-    let game_store = get_game_response_from_store(&app_handler, game_id)?;
+    // Scanning mods, writing used_mods.txt, setting up the launcher (which may download
+    // umu-launcher) and starting Steam all block, so they run off the async runtime.
+    let app = app_handler.clone();
+    let runner = tauri::async_runtime::spawn_blocking(move || {
+        prepare_and_launch(&app, game_id, profile_id, save_name.as_deref())
+    })
+    .await
+    .map_err(|e| AppError::internal(format!("start_game task failed: {e}")))??;
+
+    let mut state = state.lock().await;
+
+    state.game_runner = Some(runner);
+    state.run_id += 1;
+    state.set_game_status(&app_handler, GameStatus::Starting);
+    watch_game_status(app_handler.clone(), state.run_id);
+
+    log::info!("start_game: game launched successfully");
+
+    Ok(())
+}
+
+fn prepare_and_launch(
+    app_handler: &tauri::AppHandle,
+    game_id: SupportedGames,
+    profile_id: uuid::Uuid,
+    save_name: Option<&str>,
+) -> Result<Box<dyn GameManager>, AppError> {
+    let game_store = get_game_response_from_store(app_handler, game_id)?;
 
     let profile = game_store
         .profiles
         .iter()
         .find(|p| p.id == profile_id)
-        .ok_or(ErrorCode::NotFound)?;
+        .ok_or_else(|| AppError::not_found(format!("Profile {profile_id} not found")))?;
 
     let GameResponseDto {
         game_path,
-
         saves_path,
-
         mods_path,
-
         workshop_path,
-
         game_id,
         ..
-    } = game_store;
+    } = &game_store;
 
     log::info!("start_game paths: game_path={}", game_path.display());
-
     log::info!("start_game paths: mods_path={}", mods_path.display());
-
     log::info!("start_game paths: workshop_path={:?}", workshop_path);
-
     log::info!("start_game paths: saves_path={:?}", saves_path);
 
     let savegame_path = save_name
@@ -182,61 +203,46 @@ pub async fn start_game<'a>(
 
     log::info!("start_game: resolved savegame_path={:?}", savegame_path);
 
-    let txt_path = join_path!(&game_path, "used_mods.txt");
+    let txt_path = join_path!(game_path, "used_mods.txt");
 
     if !game_path.exists() {
-        log::error!(
-            "start_game: game_path does not exist: {}",
+        return Err(AppError::internal(format!(
+            "The game folder doesn't exist: {}",
             game_path.display()
-        );
-
-        return Err(ErrorCode::InternalError);
+        )));
     }
 
     let mod_writer =
-        mods::writer::ModWriter::new(game_id, &profile.mods, &mods_path, &workshop_path);
+        mods::writer::ModWriter::new(*game_id, &profile.mods, mods_path, workshop_path);
 
-    let mut runner = launchers::create(&app_handler, game_id, &game_path)
-        .await
-        .map_err(|e| {
-            log::error!("start_game: couldn't set up the launcher: {}", e);
-
-            ErrorCode::InternalError
-        })?;
+    let mut runner = launchers::create(app_handler, *game_id, game_path)
+        .map_err(|e| AppError::internal(format!("Couldn't set up the launcher: {e}")))?;
 
     if runner.uses_mods_file() {
         log::info!("start_game: writing mods to {}", txt_path.display());
 
-        mod_writer
-            .write(txt_path)
-            .expect("It wasn't possible to write the mod file");
+        mod_writer.write(txt_path.clone()).map_err(|e| {
+            AppError::internal(format!(
+                "Couldn't write the mod list to {}: {e}",
+                txt_path.display()
+            ))
+        })?;
     }
 
-    if let Err(e) = runner.launch_game(
-        game_id,
-        &game_path,
-        savegame_path.as_ref(),
-        mod_writer.mods(),
-    ) {
-        log::error!("start_game: launch failed: {:?}", e);
+    runner
+        .launch_game(
+            *game_id,
+            game_path,
+            savegame_path.as_ref(),
+            mod_writer.mods(),
+        )
+        .map_err(|e| AppError::internal(format!("Failed to launch the game: {e}")))?;
 
-        return Err(ErrorCode::InternalError);
-    }
-
-    let mut state = state.lock().await;
-
-    state.game_runner = Some(runner);
-    state.run_id += 1;
-    state.set_game_status(&app_handler, GameStatus::Starting);
-    watch_game_status(app_handler.clone(), state.run_id);
-
-    log::info!("start_game: game launched successfully");
-
-    Ok(())
+    Ok(runner)
 }
 
 #[tauri::command]
-pub async fn get_game_status<'a>(state: AppState<'a>) -> Result<GameStatus, ErrorCode> {
+pub async fn get_game_status<'a>(state: AppState<'a>) -> Result<GameStatus, AppError> {
     Ok(state.lock().await.game_status)
 }
 
@@ -274,19 +280,13 @@ fn watch_game_status(app_handle: tauri::AppHandle, run_id: u64) {
     });
 }
 
+/// Getting a game also (re)starts its folder watchers.
 #[tauri::command]
-
-// getting a game will also start its watchers.
-
-// TODO: heavy, too heavy... gotta trim it down or optimise it somehow. it's not the watchers
-
 pub async fn get_game(
     app_handle: tauri::AppHandle,
-
     app_state: AppState<'_>,
-
     game_id: SupportedGames,
-) -> Result<serde_json::Value, ErrorCode> {
+) -> Result<GameResponseDto, AppError> {
     log::debug!("get_game: {:?}", game_id);
 
     // Best-effort: fill in real Workshop titles for unnamed workshop mods in the
@@ -294,36 +294,17 @@ pub async fn get_game(
     // for its API to come up; blocking here would freeze the mod list. When names are
     // fetched it persists them and emits `refresh_game`, prompting the UI to reload.
     let enrich_handle = app_handle.clone();
-    tauri::async_runtime::spawn(async move {
-        crate::utils::steam::enrich_missing_workshop_names(&enrich_handle, game_id).await;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::utils::steam::enrich_missing_workshop_names(&enrich_handle, game_id);
     });
 
-    let game_response = get_game_response_from_store(&app_handle, game_id)?;
-
-    if let Some(profile_id) = game_response.default_profile {
-        let response_mods: HashMap<&String, u32> = game_response
-            .profiles
-            .iter()
-            .find(|p| p.id == profile_id)
-            .ok_or(ErrorCode::NotFound)?
-            .mods
-            .iter()
-            .map(|m| (&m.name, m.order))
-            .collect();
-
-        Profile::get(&app_handle, game_id, profile_id, |profile| {
-            if !profile.manual_mode {
-                for profile_mod in &mut profile.mods {
-                    if let Some(order) = response_mods.get(&profile_mod.name) {
-                        profile_mod.order = *order;
-                    }
-                }
-            }
-
-            Ok(())
-        })
-        .await?;
-    }
+    // Scans mods and saves: blocking work.
+    let response_handle = app_handle.clone();
+    let game_response = tauri::async_runtime::spawn_blocking(move || {
+        get_game_response_from_store(&response_handle, game_id)
+    })
+    .await
+    .map_err(|e| AppError::internal(format!("get_game task failed: {e}")))??;
 
     start_game_watchers(
         app_state,
@@ -333,7 +314,7 @@ pub async fn get_game(
     )
     .await;
 
-    Ok(serde_json::json!(game_response))
+    Ok(game_response)
 }
 
 #[tauri::command]
@@ -346,7 +327,7 @@ pub async fn update_game(
     game_id: SupportedGames,
 
     payload: GameRequestDto,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     log::debug!(
         "update_game: {:?}, game_path={}, mods_path={}",
         game_id,
@@ -356,7 +337,7 @@ pub async fn update_game(
 
     let steam_config = crate::utils::steam::SteamConfig::from_app_handle(&app_handle)?;
 
-    let g = GameStore::get(&app_handle, game_id, |game| {
+    let g = GameStore::get(&app_handle, game_id, move |game| {
         game.saves_path = payload.saves_path;
 
         game.mods_path = payload.mods_path;
@@ -411,14 +392,16 @@ pub async fn set_default_profile(
     game_id: SupportedGames,
 
     profile_id: uuid::Uuid,
-) -> Result<(), ErrorCode> {
-    GameStore::get(&app_handle, game_id, |game| {
+) -> Result<(), AppError> {
+    GameStore::get(&app_handle, game_id, move |game| {
         if game.default_profile == Some(profile_id) {
             return Ok(());
         }
 
         if !game.profiles.iter().any(|p| p.id == profile_id) {
-            return Err(ErrorCode::NotFound);
+            return Err(AppError::not_found(format!(
+                "Profile {profile_id} not found"
+            )));
         }
 
         game.default_profile = Some(profile_id);

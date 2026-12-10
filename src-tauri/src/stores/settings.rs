@@ -2,7 +2,7 @@ use crate::{
     defaults::{self},
     stores::StoreDocument,
     supported_games::SupportedGames,
-    utils::{self, ErrorCode},
+    utils::{self, AppError},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -60,8 +60,10 @@ impl Default for SettingsStore {
 impl SettingsStore {
     pub fn get_store(
         app_handle: &tauri::AppHandle,
-    ) -> Result<Arc<tauri_plugin_store::Store<Wry>>, ErrorCode> {
-        let defaults = Self::default().to_map().or(Err(ErrorCode::InternalError))?;
+    ) -> Result<Arc<tauri_plugin_store::Store<Wry>>, AppError> {
+        let defaults = Self::default().to_map().map_err(|e| {
+            AppError::internal(format!("Failed to serialize default settings: {e}"))
+        })?;
 
         let path = utils::path::generate_store_path(app_handle, "settings.json");
 
@@ -69,12 +71,12 @@ impl SettingsStore {
             .defaults(defaults)
             .auto_save(std::time::Duration::from_millis(500))
             .build()
-            .or(Err(ErrorCode::InternalError))?;
+            .map_err(|e| AppError::internal(format!("Failed to open the settings store: {e}")))?;
 
         Ok(store)
     }
 
-    pub fn migrate_setup_completed(app_handle: &tauri::AppHandle) -> Result<(), ErrorCode> {
+    pub fn migrate_setup_completed(app_handle: &tauri::AppHandle) -> Result<(), AppError> {
         let settings_path = utils::path::generate_store_path(app_handle, "settings.json");
         let key: String = SettingsKey::SetupCompleted.into();
 
@@ -101,12 +103,10 @@ impl SettingsStore {
         }
         let store = Self::get_store(app_handle)?;
         store.set(key, serde_json::json!(has_existing_data));
-        store.save().map_err(|e| {
-            log::error!("Failed to save settings store: {:?}", e);
-            ErrorCode::InternalError
-        })
+        store
+            .save()
+            .map_err(|e| AppError::internal(format!("Failed to save settings: {e}")))
     }
-
 }
 
 impl super::StoreDocument for SettingsStore {}
