@@ -39,9 +39,15 @@ impl ModPack {
         path: &PathBuf,
         image: Option<&PathBuf>,
         from_steam_workshop: bool,
-    ) -> Self {
-        let name = path.file_stem().unwrap().to_string_lossy().to_string();
-        let metadata: std::fs::Metadata = std::fs::metadata(path).unwrap(); // we are sure it exists since we just got it
+    ) -> Option<Self> {
+        let name = path.file_stem()?.to_string_lossy().to_string();
+        let metadata = match std::fs::metadata(path) {
+            Ok(metadata) => metadata,
+            Err(e) => {
+                log::warn!("Skipping mod pack {}: {e}", path.display());
+                return None;
+            }
+        };
         let last_updated: Option<String> = metadata
             .modified()
             .ok()
@@ -50,14 +56,14 @@ impl ModPack {
         // read dependencies now (silent failure returns empty vec)
         let dependencies = Self::cached_dependencies(game_id, path, &metadata);
 
-        Self {
+        Some(Self {
             name,
             path: path.clone(),
             image: image.cloned(),
             last_updated,
             from_steam_workshop,
             dependencies,
-        }
+        })
     }
 
     fn cached_dependencies(
@@ -119,19 +125,6 @@ impl ModPack {
         game_id: SupportedGames,
         game_mods_path: &PathBuf,
     ) -> Result<Vec<ModPack>, rpfm_lib::error::RLibError> {
-        let manifest_path = join_path!(game_mods_path, "manifest.txt");
-        let manifest: Result<manifest::Manifest, rpfm_lib::error::RLibError> =
-            manifest::Manifest::read(&manifest_path);
-
-        if manifest.is_err() {
-            log::warn!(
-                "Failed to read manifest from game mods path {:?}: {:?}",
-                game_mods_path,
-                manifest.as_ref().err()
-            );
-            return Err(manifest.err().unwrap());
-        }
-
         let files = match files_from_subdir(game_mods_path, false) {
             Ok(files) => files,
             Err(e) => {
@@ -146,18 +139,26 @@ impl ModPack {
 
         let mut mods: HashSet<PathBuf> = HashSet::from_iter(files);
 
-        manifest.unwrap().0.iter().for_each(|entry| {
-            // remove the vanilla packs
-            let m = join_path!(game_mods_path, entry.relative_path());
-            mods.remove(&m);
-        });
+        // The manifest lists the vanilla packs, which aren't mods. Without it we can't
+        // tell them apart, but the real mods are still there, so list everything.
+        let manifest_path = join_path!(game_mods_path, "manifest.txt");
+        match manifest::Manifest::read(&manifest_path) {
+            Ok(manifest) => {
+                for entry in manifest.0.iter() {
+                    mods.remove(&join_path!(game_mods_path, entry.relative_path()));
+                }
+            }
+            Err(e) => log::warn!(
+                "Couldn't read {}, vanilla packs won't be filtered out: {:?}",
+                manifest_path.display(),
+                e
+            ),
+        }
 
         Ok(mods
             .iter()
-            .filter_map(|path| match path.extension().and_then(|ext| ext.to_str()) {
-                Some("pack") => Some(ModPack::new(game_id, path, None, false)),
-                _ => None,
-            })
+            .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("pack"))
+            .filter_map(|path| ModPack::new(game_id, path, None, false))
             .collect())
     }
 
@@ -202,7 +203,7 @@ impl ModPack {
         Ok(map
             .into_values()
             .filter_map(|(pack_path, image_path)| {
-                pack_path.map(|pack_path| ModPack::new(game_id, pack_path, image_path, true))
+                ModPack::new(game_id, pack_path?, image_path, true)
             })
             .collect())
     }
@@ -275,6 +276,27 @@ impl ModPack {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loose_mods_survive_a_missing_manifest() {
+        let root = std::env::temp_dir().join(format!("loose-no-manifest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("my_mod.pack"), "").unwrap();
+        std::fs::write(root.join("notes.txt"), "").unwrap();
+
+        let mods = ModPack::retrieve_loose_mods(SupportedGames::Warhammer3, &root).unwrap();
+
+        assert_eq!(mods.len(), 1);
+        assert_eq!(mods[0].name, "my_mod");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn vanished_pack_is_skipped() {
+        let path = std::env::temp_dir().join("definitely-not-here-1234.pack");
+        assert!(ModPack::new(SupportedGames::Warhammer3, &path, None, false).is_none());
+    }
 
     #[test]
     fn workshop_images_pair_within_their_own_item() {
