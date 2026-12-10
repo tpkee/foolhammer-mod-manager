@@ -26,20 +26,20 @@ pub(crate) struct LinuxLauncher {
 }
 
 impl LinuxLauncher {
-    pub async fn new(app_handler: &tauri::AppHandle) -> Self {
+    pub async fn new(app_handler: &tauri::AppHandle) -> Result<Self, String> {
         let launcher_path = Self::update_or_install(app_handler)
             .await
-            .expect("Failed to update or install umu-launcher");
+            .map_err(|e| format!("Failed to update or install umu-launcher: {e}"))?;
 
         let command = Command::new("python");
         let steam_config = SteamConfig::from_app_handle(app_handler).unwrap_or_default();
 
-        Self {
+        Ok(Self {
             runner_path: launcher_path,
             command,
             steam_config,
             running_exe: None,
-        }
+        })
     }
 
     fn get_launcher_base_path(app_handler: &tauri::AppHandle) -> Result<PathBuf, Box<dyn Error>> {

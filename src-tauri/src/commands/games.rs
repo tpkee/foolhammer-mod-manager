@@ -196,7 +196,13 @@ pub async fn start_game<'a>(
     let mod_writer =
         mods::writer::ModWriter::new(game_id, &profile.mods, &mods_path, &workshop_path);
 
-    let mut runner = launchers::create(&app_handler, game_id, &game_path).await;
+    let mut runner = launchers::create(&app_handler, game_id, &game_path)
+        .await
+        .map_err(|e| {
+            log::error!("start_game: couldn't set up the launcher: {}", e);
+
+            ErrorCode::InternalError
+        })?;
 
     if runner.uses_mods_file() {
         log::info!("start_game: writing mods to {}", txt_path.display());
