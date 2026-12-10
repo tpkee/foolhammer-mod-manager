@@ -1,11 +1,12 @@
-//! Rules about mod rows shared by the commands, the import and game detection.
-
-use crate::db::{
-    models,
-    schema::{mods, profile_mods},
+use crate::{
+    db::{
+        models,
+        schema::{groups, mods, profile_groups, profile_mods},
+    },
+    utils::ErrorCode,
 };
 use diesel::{prelude::*, upsert::excluded};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub fn mod_ids(
     conn: &mut SqliteConnection,
@@ -85,4 +86,38 @@ pub fn prune_unprovided(conn: &mut SqliteConnection, game_id: &str) -> QueryResu
     )
     .bind::<diesel::sql_types::Text, _>(game_id)
     .execute(conn)
+}
+
+/// Link a profile to groups, all of which must belong to the profile's game (`NotFound`
+/// otherwise, and nothing is linked). Already linked groups are left as they are.
+pub fn link_groups(
+    conn: &mut SqliteConnection,
+    game_id: &str,
+    profile_id: &str,
+    group_ids: &[uuid::Uuid],
+) -> Result<(), ErrorCode> {
+    let wanted: HashSet<String> = group_ids.iter().map(uuid::Uuid::to_string).collect();
+    if wanted.is_empty() {
+        return Ok(());
+    }
+    let in_game: i64 = groups::table
+        .filter(groups::game_id.eq(game_id))
+        .filter(groups::id.eq_any(&wanted))
+        .count()
+        .get_result(conn)?;
+    if usize::try_from(in_game).ok() != Some(wanted.len()) {
+        log::warn!("Refusing to link profile {profile_id} to a group outside game {game_id}");
+        return Err(ErrorCode::NotFound);
+    }
+    let links: Vec<models::ProfileGroup> = group_ids
+        .iter()
+        .map(|g| models::ProfileGroup {
+            profile_id: profile_id.to_owned(),
+            group_id: g.to_string(),
+        })
+        .collect();
+    diesel::insert_or_ignore_into(profile_groups::table)
+        .values(&links)
+        .execute(conn)?;
+    Ok(())
 }

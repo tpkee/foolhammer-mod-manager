@@ -54,12 +54,14 @@ impl From<Error> for ErrorCode {
     fn from(e: Error) -> Self {
         match e {
             Error::NotFound => ErrorCode::NotFound,
-            Error::DatabaseError(
-                DatabaseErrorKind::UniqueViolation | DatabaseErrorKind::ForeignKeyViolation,
-                info,
-            ) => {
+            Error::DatabaseError(DatabaseErrorKind::UniqueViolation, info) => {
                 log::warn!("Database constraint violated: {}", info.message());
                 ErrorCode::Conflict
+            }
+            // A row refers to one that doesn't exist (a deleted group, an unknown game…).
+            Error::DatabaseError(DatabaseErrorKind::ForeignKeyViolation, info) => {
+                log::warn!("Database reference missing: {}", info.message());
+                ErrorCode::NotFound
             }
             e => {
                 log::error!("Database error: {e}");

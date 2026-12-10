@@ -389,3 +389,18 @@ fn taken_names_conflict_and_missing_rows_are_not_found() {
         Err(ErrorCode::NotFound)
     ));
 }
+
+#[test]
+fn linking_a_group_outside_the_profiles_game_is_not_found() {
+    let app = app();
+    linked_game(&app);
+    let unknown = Uuid::from_u128(0xFF);
+    assert!(matches!(
+        group_cmds::add_group_profile(db(&app), unknown, P_MAIN),
+        Err(ErrorCode::NotFound)
+    ));
+    assert!(matches!(
+        group_cmds::set_groups_profile(db(&app), P_MAIN, vec![G_UNITS, unknown]),
+        Err(ErrorCode::NotFound)
+    ));
+}

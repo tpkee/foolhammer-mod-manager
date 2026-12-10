@@ -1,12 +1,12 @@
 use crate::{
     db::{
         Db, found,
-        models::{Profile, ProfileGroup},
+        models::Profile,
         schema::{group_mods, mods, profile_groups, profile_mods, profiles},
     },
     dto::{mods::ModRequestDto, profiles::ProfileRequestDto},
     mods::sort::SortMods,
-    stores::mods::{ModState, mod_ids, upsert_profile_mods},
+    stores::mods::{ModState, link_groups, mod_ids, upsert_profile_mods},
     supported_games::SupportedGames,
     utils::ErrorCode,
 };
@@ -31,17 +31,7 @@ pub fn create_profile(
                 is_default: false,
             })
             .execute(conn)?;
-        let links: Vec<ProfileGroup> = payload
-            .groups
-            .iter()
-            .map(|g| ProfileGroup {
-                profile_id: pid.clone(),
-                group_id: g.to_string(),
-            })
-            .collect();
-        diesel::insert_or_ignore_into(profile_groups::table)
-            .values(&links)
-            .execute(conn)?;
+        link_groups(conn, &gid, &pid, &payload.groups)?;
         write_mods(conn, &gid, &pid, payload.mods)?;
         if payload.default == Some(true) {
             set_default(conn, &pid)?;

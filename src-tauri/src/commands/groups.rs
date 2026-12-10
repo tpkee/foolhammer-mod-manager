@@ -1,11 +1,11 @@
 use crate::{
     db::{
         Db, found,
-        models::{Group, GroupMod, ProfileGroup},
+        models::{Group, GroupMod},
         schema::{group_mods, groups, profile_groups, profiles},
     },
     dto::groups::GroupRequestDto,
-    stores::mods::{mod_ids, prune_unprovided},
+    stores::mods::{link_groups, mod_ids, prune_unprovided},
     utils::ErrorCode,
 };
 use diesel::prelude::*;
@@ -80,13 +80,14 @@ pub fn add_group_profile(
     group_id: uuid::Uuid,
     profile_id: uuid::Uuid,
 ) -> Result<(), ErrorCode> {
-    diesel::insert_or_ignore_into(profile_groups::table)
-        .values(ProfileGroup {
-            profile_id: profile_id.to_string(),
-            group_id: group_id.to_string(),
-        })
-        .execute(&mut *db.conn())?;
-    Ok(())
+    let pid = profile_id.to_string();
+    db.conn().immediate_transaction(|conn| {
+        let gid: String = profiles::table
+            .find(&pid)
+            .select(profiles::game_id)
+            .first(conn)?;
+        link_groups(conn, &gid, &pid, &[group_id])
+    })
 }
 
 #[tauri::command(async)]
@@ -118,16 +119,7 @@ pub fn set_groups_profile(
             .first(conn)?;
         diesel::delete(profile_groups::table.filter(profile_groups::profile_id.eq(&pid)))
             .execute(conn)?;
-        let links: Vec<ProfileGroup> = groups
-            .iter()
-            .map(|g| ProfileGroup {
-                profile_id: pid.clone(),
-                group_id: g.to_string(),
-            })
-            .collect();
-        diesel::insert_or_ignore_into(profile_groups::table)
-            .values(&links)
-            .execute(conn)?;
+        link_groups(conn, &gid, &pid, &groups)?;
         prune_unprovided(conn, &gid)?;
         Ok(())
     })
