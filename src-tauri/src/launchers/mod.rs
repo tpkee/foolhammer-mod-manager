@@ -28,13 +28,39 @@ pub trait GameManager: Send {
     }
 }
 
-/// Whether any process whose name contains `name` is running.
-#[cfg(any(target_os = "windows", target_os = "linux"))]
-pub(crate) fn process_running(name: &str) -> bool {
+/// A snapshot of the running processes only (no CPU, memory or disk data).
+pub(crate) fn processes() -> Result<sysinfo::System, sysinfo::Error> {
     sysinfo::System::new_with_specifics(
         sysinfo::RefreshKind::nothing().with_processes(sysinfo::ProcessRefreshKind::nothing()),
     )
-    .is_ok_and(|sys| sys.processes_by_name(name.as_ref()).next().is_some())
+}
+
+/// Whether any process whose name contains `name` is running.
+pub(crate) fn process_running(name: &str) -> bool {
+    processes().is_ok_and(|sys| sys.processes_by_name(name.as_ref()).next().is_some())
+}
+
+/// Kill the game a launcher started, by the process name it tracks in `running_exe`,
+/// and forget it.
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+pub(crate) fn kill_tracked_game(
+    running_exe: &mut Option<&'static str>,
+) -> Result<(), Box<dyn Error>> {
+    let Some(exe_name) = *running_exe else {
+        log::warn!("kill_game: no running game");
+        return Err("No running game found".into());
+    };
+
+    let sys = processes()?;
+    let mut count = 0;
+    for process in sys.processes_by_name(exe_name.as_ref()) {
+        process.kill();
+        count += 1;
+    }
+    log::info!("Killed {} process(es) matching '{}'", count, exe_name);
+
+    *running_exe = None;
+    Ok(())
 }
 
 /// Pick the right launcher for this platform and install.

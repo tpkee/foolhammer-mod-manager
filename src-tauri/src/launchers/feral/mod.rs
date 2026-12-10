@@ -37,12 +37,7 @@ const PREFS_FILE: &str = "Preferences Data";
 #[cfg(not(target_os = "macos"))]
 const PREFS_FILE: &str = "preferences";
 
-/// A snapshot of the running processes only (no CPU, memory or disk data).
-fn processes() -> Result<sysinfo::System, sysinfo::Error> {
-    sysinfo::System::new_with_specifics(
-        sysinfo::RefreshKind::nothing().with_processes(sysinfo::ProcessRefreshKind::nothing()),
-    )
-}
+use super::processes;
 
 fn is_running(process_name: &str) -> bool {
     processes().is_ok_and(|sys| sys.processes_by_exact_name(process_name.as_ref()).count() > 0)

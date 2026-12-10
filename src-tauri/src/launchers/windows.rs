@@ -75,24 +75,7 @@ impl super::GameManager for WindowsLauncher {
     }
 
     fn kill_game(&mut self) -> Result<(), Box<dyn Error>> {
-        if self.running_exe.is_none() {
-            log::warn!("WindowsLauncher::kill_game: no running game");
-            return Err("No running game found".into());
-        }
-
-        let sys = sysinfo::System::new_all()?;
-
-        let exe_name = self.running_exe.as_ref().unwrap();
-        let count = sys.processes_by_name(exe_name.as_ref()).count();
-        log::info!("Killing {} process(es) matching '{}'", count, exe_name);
-
-        for process in sys.processes_by_name(exe_name.as_ref()) {
-            process.kill();
-        }
-
-        self.running_exe = None;
-
-        Ok(())
+        super::kill_tracked_game(&mut self.running_exe)
     }
 
     fn is_running(&self) -> bool {
