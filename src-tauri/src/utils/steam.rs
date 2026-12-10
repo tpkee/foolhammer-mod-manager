@@ -50,16 +50,6 @@ impl SteamConfig {
             .map(|steam_dir| steam_dir.path().to_path_buf())
     }
 
-    /// User-configured library path, then installation path, then auto-detected default.
-    pub fn get_steam_library_path(&self) -> Option<PathBuf> {
-        if let Some(path) = &self.steam_library_path {
-            log::trace!("Using configured steam_library_path: {}", path.display());
-            return Some(path.clone());
-        }
-
-        self.get_steam_path()
-    }
-
     /// SteamDir from user installation path, or the auto-detected default instance.
     pub fn get_steam_dir(&self) -> Option<SteamDir> {
         if let Some(path) = &self.steam_path
@@ -72,11 +62,53 @@ impl SteamConfig {
         STEAMDIR_INSTANCE.clone()
     }
 
+    /// The Steam library (the folder holding `steamapps`) that has the game installed,
+    /// which can be a secondary library rather than the main Steam folder.
+    pub fn find_game_library(&self, game_id: SupportedGames) -> Option<PathBuf> {
+        let steam_dir = self.get_steam_dir()?;
+        match steam_dir.find_app(game_id.into()) {
+            Ok(Some((_, library))) => Some(library.path().to_path_buf()),
+            Ok(None) => None,
+            Err(e) => {
+                log::warn!(
+                    "Failed to look up the Steam library for {}: {:?}",
+                    game_id,
+                    e
+                );
+                None
+            }
+        }
+    }
+
+    /// Library to look for the game's workshop content and Proton prefix in: the
+    /// user-configured library, then the library the game is installed in, then the
+    /// Steam installation path.
+    pub fn get_game_library_path(&self, game_id: SupportedGames) -> Option<PathBuf> {
+        if let Some(path) = &self.steam_library_path {
+            log::trace!("Using configured steam_library_path: {}", path.display());
+            return Some(path.clone());
+        }
+
+        self.find_game_library(game_id)
+            .or_else(|| self.get_steam_path())
+    }
+
+    /// Whether `game_path` is a Steam install (`.../steamapps/common/<game>`), in any library.
+    pub fn is_steam_install(game_path: &std::path::Path) -> bool {
+        let names: Vec<String> = game_path
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+            .collect();
+        names
+            .windows(2)
+            .any(|pair| pair[0] == "steamapps" && pair[1] == "common")
+    }
+
     pub fn retrieve_steam_workshop_path(&self, game_id: SupportedGames) -> Option<PathBuf> {
         let game_id_str: String = game_id.into();
         log::info!("Resolving workshop path for game {}", game_id_str);
 
-        if let Some(library_path) = self.get_steam_library_path() {
+        if let Some(library_path) = self.get_game_library_path(game_id) {
             let path = resolve_existing_path!(
                 &library_path,
                 "steamapps",
@@ -180,7 +212,7 @@ impl SteamConfig {
         let game_id_str: String = game_id.into();
         log::info!("Resolving wine prefix path for game {}", game_id_str);
 
-        if let Some(library_path) = self.get_steam_library_path() {
+        if let Some(library_path) = self.get_game_library_path(game_id) {
             let path =
                 resolve_existing_path!(&library_path, "steamapps", "compatdata", &game_id_str);
             match &path {
@@ -289,5 +321,27 @@ pub async fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_i
             }
         }
         Err(e) => log::warn!("Failed to persist fetched workshop names: {:?}", e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SteamConfig;
+    use std::path::Path;
+
+    #[test]
+    fn steam_install_in_any_library() {
+        assert!(SteamConfig::is_steam_install(Path::new(
+            "/home/u/.local/share/Steam/steamapps/common/Total War WARHAMMER III"
+        )));
+        assert!(SteamConfig::is_steam_install(Path::new(
+            "/mnt/games/SteamLibrary/steamapps/common/Total War WARHAMMER III"
+        )));
+        assert!(SteamConfig::is_steam_install(Path::new(
+            "/mnt/games/SteamLibrary/SteamApps/Common/Total War WARHAMMER III"
+        )));
+        assert!(!SteamConfig::is_steam_install(Path::new(
+            "/home/u/Games/Steam/Total War WARHAMMER III"
+        )));
     }
 }

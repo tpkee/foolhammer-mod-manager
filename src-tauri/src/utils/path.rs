@@ -43,13 +43,14 @@ pub fn retrieve_saves_absolute_path(
             path
         }
         (None, "windows") => {
-            log::info!("Saves path (windows data dir): {}", data_dir.display());
-            Some(data_dir)
+            let path = join_path!(&data_dir, relative_path);
+            log::info!("Saves path (windows): {}", path.display());
+            Some(path)
         }
         (None, _) => {
-            if let Some(steam_path) = steam_config.get_steam_path() {
+            if let Some(library_path) = steam_config.get_game_library_path(game_id) {
                 let path = join_path!(
-                    &steam_path,
+                    &library_path,
                     "steamapps",
                     "compatdata",
                     &game_id_str,
@@ -65,7 +66,7 @@ pub fn retrieve_saves_absolute_path(
                 Some(path)
             } else {
                 log::warn!(
-                    "Saves path unavailable for game {}: no Steam path configured",
+                    "Saves path unavailable for game {}: no Steam library found",
                     game_id_str
                 );
                 None
