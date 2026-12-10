@@ -302,29 +302,26 @@ pub async fn get_game(
 ) -> Result<GameResponseDto, AppError> {
     log::debug!("get_game: {:?}", game_id);
 
+    // Detecting a new game and scanning mods and saves: blocking work.
+    let handle = app_handle.clone();
+    let game_response = tauri::async_runtime::spawn_blocking(move || {
+        let db = handle.state::<Db>();
+        stores::games::ensure_game(&handle, &db, game_id)?;
+        let rows = load_game(&mut db.conn(), game_id)?;
+        GameResponseDto::new(rows, &SteamConfig::from_app_handle(&handle)?).map_err(AppError::from)
+    })
+    .await
+    .map_err(|e| AppError::internal(format!("get_game task failed: {e}")))??;
+
     // Best-effort: fill in real Workshop titles for unnamed workshop mods in the
-    // background. We don't await it because it may need to cold-start Steam and wait
-    // for its API to come up; blocking here would freeze the mod list. When names are
-    // fetched it persists them and emits `refresh_game`, prompting the UI to reload.
+    // background, now that the game is stored. We don't wait for it because it may need
+    // to cold-start Steam and wait for its API to come up; blocking here would freeze the
+    // mod list. When names are fetched it persists them and emits `refresh_game`,
+    // prompting the UI to reload.
     let enrich_handle = app_handle.clone();
     tauri::async_runtime::spawn_blocking(move || {
         crate::utils::steam::enrich_missing_workshop_names(&enrich_handle, game_id);
     });
-
-    // Detecting a new game and scanning mods and saves: blocking work.
-    let response_handle = app_handle.clone();
-    let game_response = tauri::async_runtime::spawn_blocking(move || {
-        let rows = {
-            let db = response_handle.state::<Db>();
-            let mut conn = db.conn();
-            stores::games::ensure_game(&response_handle, &mut conn, game_id)?;
-            load_game(&mut conn, game_id)?
-        };
-        GameResponseDto::new(rows, &SteamConfig::from_app_handle(&response_handle)?)
-            .map_err(AppError::from)
-    })
-    .await
-    .map_err(|e| AppError::internal(format!("get_game task failed: {e}")))??;
 
     start_game_watchers(
         app_state,
@@ -354,8 +351,8 @@ pub async fn update_game(
 
     {
         // The setup wizard can set paths before the game was ever opened.
+        stores::games::ensure_game(&app_handle, &db, game_id)?;
         let mut conn = db.conn();
-        stores::games::ensure_game(&app_handle, &mut conn, game_id)?;
         diesel::update(games::table.find(game_id.to_string()))
             .set(Game {
                 id: game_id.to_string(),

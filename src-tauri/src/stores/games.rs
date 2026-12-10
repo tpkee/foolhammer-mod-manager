@@ -3,7 +3,7 @@ use super::{
     mods::{ModState, upsert_profile_mods},
 };
 use crate::{
-    db::{models, path_text, schema},
+    db::{Db, models, path_text, schema},
     defaults::games::DefaultGameInfo,
     mods::pack,
     resolve_existing_path,
@@ -17,22 +17,28 @@ use crate::{
 use diesel::prelude::*;
 use std::path::PathBuf;
 
-pub fn detect_game(
+/// A game's detected paths and installed packs, found without touching the database.
+struct Detected {
+    game: models::Game,
+    /// `None` for a game without defaults: it gets no Default profile.
+    packs: Option<Vec<String>>,
+}
+
+fn detect_game(
     app_handle: &tauri::AppHandle,
-    conn: &mut SqliteConnection,
     game_id: SupportedGames,
-) -> Result<(), ErrorCode> {
+) -> Result<Detected, ErrorCode> {
     let gid = game_id.to_string();
     let Some(default_game) = DefaultGameInfo::find_by_id(game_id) else {
-        diesel::insert_into(schema::games::table)
-            .values(models::Game {
+        return Ok(Detected {
+            game: models::Game {
                 id: gid,
                 game_path: String::new(),
                 saves_path: None,
                 mods_path: String::new(),
-            })
-            .execute(conn)?;
-        return Ok(());
+            },
+            packs: None,
+        });
     };
     let steam_config = SteamConfig::from_app_handle(app_handle).map_err(|e| e.code)?;
 
@@ -54,14 +60,31 @@ pub fn detect_game(
             .unwrap_or_default();
     log::info!("detect_game({game_id}): mods_path={}", mods_path.display());
 
-    diesel::insert_into(schema::games::table)
-        .values(models::Game {
-            id: gid.clone(),
+    let workshop_path = steam_config.retrieve_steam_workshop_path(game_id);
+    let packs = pack::ModPack::retrieve_mods(game_id, &mods_path, &workshop_path)
+        .into_iter()
+        .map(|pack| pack.name)
+        .collect();
+
+    Ok(Detected {
+        game: models::Game {
+            id: gid,
             game_path: path_text(&game_path)?,
             saves_path: saves_path.as_deref().map(path_text).transpose()?,
             mods_path: path_text(&mods_path)?,
-        })
+        },
+        packs: Some(packs),
+    })
+}
+
+fn insert_detected(conn: &mut SqliteConnection, detected: Detected) -> Result<(), ErrorCode> {
+    let gid = detected.game.id.clone();
+    diesel::insert_into(schema::games::table)
+        .values(detected.game)
         .execute(conn)?;
+    let Some(packs) = detected.packs else {
+        return Ok(());
+    };
 
     let profile_id = uuid::Uuid::new_v4().to_string();
     diesel::insert_into(schema::profiles::table)
@@ -74,14 +97,12 @@ pub fn detect_game(
         })
         .execute(conn)?;
 
-    let workshop_path = steam_config.retrieve_steam_workshop_path(game_id);
-    let states: Vec<ModState> = pack::ModPack::retrieve_mods(game_id, &mods_path, &workshop_path)
-        .into_iter()
-        .enumerate()
-        .map(|(i, pack)| ModState {
-            name: pack.name,
+    let states: Vec<ModState> = (1..)
+        .zip(packs)
+        .map(|(load_order, name)| ModState {
+            name,
             enabled: false,
-            load_order: i32::try_from(i + 1).unwrap_or(i32::MAX),
+            load_order,
             added_by_user: true,
         })
         .collect();
@@ -91,24 +112,46 @@ pub fn detect_game(
 
 pub fn ensure_game(
     app_handle: &tauri::AppHandle,
-    conn: &mut SqliteConnection,
+    db: &Db,
     game_id: SupportedGames,
 ) -> Result<(), ErrorCode> {
-    let legacy_path = generate_store_path(app_handle, &format!("{game_id}.json"));
-    let imported = conn.immediate_transaction(|conn| {
-        let stored: i64 = schema::games::table
+    let stored = |conn: &mut SqliteConnection| -> Result<bool, ErrorCode> {
+        let count: i64 = schema::games::table
             .find(game_id.to_string())
             .count()
             .get_result(conn)?;
-        if stored > 0 {
-            return Ok(false);
-        }
-        if import::import_file(conn, game_id, &legacy_path)? {
-            return Ok(true);
-        }
-        detect_game(app_handle, conn, game_id)?;
-        Ok::<_, ErrorCode>(false)
-    })?;
+        Ok(count > 0)
+    };
+    if stored(&mut db.conn())? {
+        return Ok(());
+    }
+
+    let legacy_path = generate_store_path(app_handle, &format!("{game_id}.json"));
+    let legacy = import::read_file(&legacy_path)?;
+    let detected = match legacy {
+        Some(_) => None,
+        None => Some(detect_game(app_handle, game_id)?),
+    };
+
+    let imported = db
+        .conn()
+        .immediate_transaction(|conn| -> Result<bool, ErrorCode> {
+            if stored(conn)? {
+                return Ok(false);
+            }
+            match (legacy, detected) {
+                (Some(game), _) => {
+                    import::insert(conn, game_id, game)?;
+                    log::info!("Imported {} into the database", legacy_path.display());
+                    Ok(true)
+                }
+                (None, Some(detected)) => {
+                    insert_detected(conn, detected)?;
+                    Ok(false)
+                }
+                (None, None) => unreachable!("a game is either imported or detected"),
+            }
+        })?;
 
     if imported {
         let backup = legacy_path.with_extension("json.bak");

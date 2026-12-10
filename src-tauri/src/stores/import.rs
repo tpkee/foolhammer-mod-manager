@@ -61,30 +61,25 @@ pub struct LegacyMod {
     pub order: u32,
 }
 
-/// Import the file if there is one. Returns whether it was imported; an unreadable file is
-/// logged and left alone, and the game is detected instead.
-pub fn import_file(
-    conn: &mut SqliteConnection,
-    game_id: SupportedGames,
-    path: &Path,
-) -> Result<bool, ErrorCode> {
-    let Ok(text) = std::fs::read_to_string(path) else {
-        return Ok(false);
-    };
-    match serde_json::from_str::<LegacyGame>(&text) {
-        Ok(game) => {
-            insert(conn, game_id, game)?;
-            log::info!("Imported {} into the database", path.display());
-            Ok(true)
-        }
+/// Read the legacy file, `None` when there is none. A file that exists but can't be read or
+/// parsed is an error: detecting defaults instead would store the game and the file would
+/// never be imported.
+pub fn read_file(path: &Path) -> Result<Option<LegacyGame>, ErrorCode> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => {
-            log::error!(
-                "Could not import {}, detecting defaults instead (the file is left as is): {e}",
-                path.display()
-            );
-            Ok(false)
+            log::error!("Could not read {}: {e}", path.display());
+            return Err(ErrorCode::InternalError);
         }
-    }
+    };
+    serde_json::from_str(&text).map(Some).map_err(|e| {
+        log::error!(
+            "Could not import {} (the file is left as is; fix or remove it to continue): {e}",
+            path.display()
+        );
+        ErrorCode::InternalError
+    })
 }
 
 /// Store a legacy game. Run it in a transaction.
