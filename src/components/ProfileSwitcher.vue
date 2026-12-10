@@ -1,6 +1,7 @@
 <template>
   <DropdownMenuRoot v-if="current">
     <DropdownMenuTrigger
+      data-tour="profile"
       class="flex items-center gap-2.5 py-1.5 pl-1.5 pr-3 border border-line-2 rounded-xl bg-transparent hover:bg-hover data-[state=open]:bg-hover"
     >
       <span aria-hidden="true" class="size-8 rounded-full bg-accent-bg text-accent-soft grid place-items-center font-semibold">

@@ -9,7 +9,7 @@
       <span v-if="!collapsed" class="font-semibold leading-tight tracking-[-0.01em] truncate">{{ $t('app.name') }}</span>
     </div>
 
-    <div>
+    <div data-tour="game" class="rounded-[10px]">
       <p v-if="!collapsed" class="mb-1.5 ml-1.5 text-[11px] font-semibold tracking-[.06em] uppercase text-muted-2">
         {{ $t('nav.game') }}
       </p>
@@ -92,20 +92,19 @@
       class="mt-auto flex gap-2.5"
       :class="collapsed ? 'flex-col items-center' : 'items-center justify-end px-1.5'"
     >
-      <!-- Tour is not built yet
       <app-tooltip :side="collapsed ? 'right' : 'top'">
         <app-button
           variant="secondary"
           icon
-          aria-label="Take the tour"
+          :aria-label="$t('tour.take')"
+          @click="tour.start()"
         >
           <IconMiCircleHelp class="size-5" />
         </app-button>
         <template #content>
-          Take the tour
+          {{ $t('tour.take') }}
         </template>
       </app-tooltip>
-      -->
 
       <app-tooltip :side="collapsed ? 'right' : 'top'">
         <app-button
@@ -138,6 +137,7 @@ defineProps<{
 
 const gameStore = useGameStore()
 const settingsStore = useSettingsStore()
+const tour = useTourStore()
 const route = useRoute()
 const { t } = useI18n()
 

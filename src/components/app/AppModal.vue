@@ -6,11 +6,12 @@
       <div class="fixed inset-0 z-50 flex items-start justify-center pt-[120px] px-5 pb-5 pointer-events-none">
         <DialogContent
           class="relative pointer-events-auto flex flex-col bg-panel border border-line-3 rounded-2xl shadow-dialog max-h-[calc(100vh-140px)] overflow-y-auto animate-pop focus:outline-none"
-          :class="padded ? 'p-[22px] gap-3.5' : ''"
+          :class="[padded ? 'p-[22px] gap-3.5' : '', contentClass]"
           :style="{ width: `min(${width}px, 100%)` }"
-          v-bind="description ? {} : { 'aria-describedby': undefined }"
+          v-bind="description || slottedDescription ? {} : { 'aria-describedby': undefined }"
           @pointer-down-outside="onOutside"
           @interact-outside="onOutside"
+          @close-auto-focus="emit('closeAutoFocus', $event)"
         >
           <DialogTitle v-if="title" class="m-0 text-lg font-semibold">
             {{ title }}
@@ -40,6 +41,10 @@ const props = withDefaults(
     /** Default 22px padding; turn off for dialogs with their own sections. */
     padded?: boolean
     closeOnBackdrop?: boolean
+    /** Extra classes for the dialog panel. */
+    contentClass?: string
+    /** Set when the slot renders its own DialogDescription, so it stays linked for screen readers. */
+    slottedDescription?: boolean
   }>(),
   {
     width: 460,
@@ -50,6 +55,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   close: []
+  closeAutoFocus: [event: Event]
 }>()
 
 /** Optional: bind `v-model:open` instead of calling `open()` / `close()`. */
