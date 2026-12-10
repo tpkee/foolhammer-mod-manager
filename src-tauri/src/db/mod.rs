@@ -1,7 +1,7 @@
 pub mod models;
 pub mod schema;
 
-use crate::utils::{ErrorCode, path::generate_store_path};
+use crate::utils::{AppError, ErrorCode, path::generate_store_path};
 use diesel::{
     connection::SimpleConnection,
     dsl::sql,
@@ -68,6 +68,19 @@ impl From<Error> for ErrorCode {
                 log::error!("Database error: {e}");
                 ErrorCode::InternalError
             }
+        }
+    }
+}
+
+impl From<Error> for AppError {
+    fn from(e: Error) -> Self {
+        match e {
+            Error::NotFound => AppError::not_found("Not found"),
+            Error::DatabaseError(
+                DatabaseErrorKind::UniqueViolation | DatabaseErrorKind::ForeignKeyViolation,
+                info,
+            ) => AppError::conflict(info.message().to_string()),
+            e => AppError::internal(format!("Database error: {e}")),
         }
     }
 }

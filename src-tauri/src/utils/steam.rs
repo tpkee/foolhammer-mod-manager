@@ -7,7 +7,8 @@ use crate::db::{Db, schema::mods};
 use crate::stores::mods::mod_ids;
 use crate::{
     defaults::system::STEAMDIR_INSTANCE, mods::pack::ModPack, resolve_existing_path,
-    stores::settings::SettingsStore, supported_games::SupportedGames, utils::AppError,
+    stores::StoreDocument, stores::settings::SettingsStore, supported_games::SupportedGames,
+    utils::AppError,
 };
 use diesel::prelude::*;
 use std::collections::HashSet;

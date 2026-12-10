@@ -1,19 +1,26 @@
 use crate::{
-    commands::helpers::get_game_response_from_store,
+    db::{
+        self, Db,
+        models::{Game, GameRows, Group, ModName, Profile, ProfileModRow},
+        rowid,
+        schema::{games, group_mods, groups, mods, profile_groups, profile_mods, profiles},
+    },
     defaults::games::SUPPORTED_GAMES,
-    dto::games::{GameRequestDto, GameResponseDto},
+    dto::{
+        games::{GameRequestDto, GameResponseDto},
+        profiles::ProfileResponseDto,
+    },
     join_path,
     launchers::{self, GameManager},
-    mods,
     state::{AppState, GameStatus, State},
-    stores::games::GameStore,
+    stores,
     supported_games::SupportedGames,
-    utils::AppError,
+    utils::{AppError, steam::SteamConfig},
 };
-
+use diesel::prelude::*;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-
 use tauri::{Manager, async_runtime::Mutex};
 
 /// How often the status watcher checks the game process.
@@ -149,22 +156,41 @@ fn prepare_and_launch(
     profile_id: uuid::Uuid,
     save_name: Option<&str>,
 ) -> Result<Box<dyn GameManager>, AppError> {
-    let game_store = get_game_response_from_store(app_handler, game_id)?;
+    // Mods a linked group provides but the profile has no row for are always off, so the
+    // profile's own rows are all a launch needs.
+    let (game, profile, rows) = {
+        let db = app_handler.state::<Db>();
+        let mut conn = db.conn();
+        let pid = profile_id.to_string();
+        let profile: Profile = profiles::table
+            .find(&pid)
+            .filter(profiles::game_id.eq(game_id.to_string()))
+            .select(Profile::as_select())
+            .first(&mut *conn)?;
+        let game: Game = games::table
+            .find(game_id.to_string())
+            .select(Game::as_select())
+            .first(&mut *conn)?;
+        let rows: Vec<ProfileModRow> = profile_mods::table
+            .inner_join(mods::table)
+            .filter(profile_mods::profile_id.eq(&pid))
+            .select(ProfileModRow::as_select())
+            .load(&mut *conn)?;
+        (game, profile, rows)
+    };
+    let profile = ProfileResponseDto::new(
+        &profile,
+        &rows.iter().collect::<Vec<_>>(),
+        &[],
+        &HashMap::new(),
+        &[],
+    )?;
 
-    let profile = game_store
-        .profiles
-        .iter()
-        .find(|p| p.id == profile_id)
-        .ok_or_else(|| AppError::not_found(format!("Profile {profile_id} not found")))?;
-
-    let GameResponseDto {
-        game_path,
-        saves_path,
-        mods_path,
-        workshop_path,
-        game_id,
-        ..
-    } = &game_store;
+    let game_path = PathBuf::from(game.game_path);
+    let saves_path = game.saves_path.map(PathBuf::from);
+    let mods_path = PathBuf::from(game.mods_path);
+    let workshop_path =
+        SteamConfig::from_app_handle(app_handler)?.retrieve_steam_workshop_path(game_id);
 
     log::info!("start_game paths: game_path={}", game_path.display());
     log::info!("start_game paths: mods_path={}", mods_path.display());
@@ -187,7 +213,7 @@ fn prepare_and_launch(
 
     log::info!("start_game: resolved savegame_path={:?}", savegame_path);
 
-    let txt_path = join_path!(game_path, "used_mods.txt");
+    let txt_path = join_path!(&game_path, "used_mods.txt");
 
     if !game_path.exists() {
         return Err(AppError::internal(format!(
@@ -197,9 +223,9 @@ fn prepare_and_launch(
     }
 
     let mod_writer =
-        mods::writer::ModWriter::new(*game_id, &profile.mods, mods_path, workshop_path);
+        crate::mods::writer::ModWriter::new(game_id, &profile.mods, &mods_path, &workshop_path);
 
-    let mut runner = launchers::create(app_handler, *game_id, game_path)
+    let mut runner = launchers::create(app_handler, game_id, &game_path)
         .map_err(|e| AppError::internal(format!("Couldn't set up the launcher: {e}")))?;
 
     if runner.uses_mods_file() {
@@ -215,8 +241,8 @@ fn prepare_and_launch(
 
     runner
         .launch_game(
-            *game_id,
-            game_path,
+            game_id,
+            &game_path,
             savegame_path.as_ref(),
             mod_writer.mods(),
         )
@@ -268,7 +294,7 @@ fn watch_game_status(app_handle: tauri::AppHandle, run_id: u64) {
     });
 }
 
-/// Getting a game also (re)starts its folder watchers.
+/// Getting a game also stores it on first access and (re)starts its folder watchers.
 #[tauri::command]
 pub async fn get_game(
     app_handle: tauri::AppHandle,
@@ -286,10 +312,17 @@ pub async fn get_game(
         crate::utils::steam::enrich_missing_workshop_names(&enrich_handle, game_id);
     });
 
-    // Scans mods and saves: blocking work.
+    // Detecting a new game and scanning mods and saves: blocking work.
     let response_handle = app_handle.clone();
     let game_response = tauri::async_runtime::spawn_blocking(move || {
-        get_game_response_from_store(&response_handle, game_id)
+        let rows = {
+            let db = response_handle.state::<Db>();
+            let mut conn = db.conn();
+            stores::games::ensure_game(&response_handle, &mut conn, game_id)?;
+            load_game(&mut conn, game_id)?
+        };
+        GameResponseDto::new(rows, &SteamConfig::from_app_handle(&response_handle)?)
+            .map_err(AppError::from)
     })
     .await
     .map_err(|e| AppError::internal(format!("get_game task failed: {e}")))??;
@@ -306,14 +339,11 @@ pub async fn get_game(
 }
 
 #[tauri::command]
-
 pub async fn update_game(
     app_handle: tauri::AppHandle,
-
     app_state: AppState<'_>,
-
+    db: tauri::State<'_, Db>,
     game_id: SupportedGames,
-
     payload: GameRequestDto,
 ) -> Result<(), AppError> {
     log::debug!(
@@ -323,20 +353,33 @@ pub async fn update_game(
         payload.mods_path.display()
     );
 
-    let steam_config = crate::utils::steam::SteamConfig::from_app_handle(&app_handle)?;
+    {
+        // The setup wizard can set paths before the game was ever opened.
+        let mut conn = db.conn();
+        stores::games::ensure_game(&app_handle, &mut conn, game_id)?;
+        diesel::update(games::table.find(game_id.to_string()))
+            .set(Game {
+                id: game_id.to_string(),
+                game_path: db::path_text(&payload.game_path)?,
+                saves_path: payload
+                    .saves_path
+                    .as_deref()
+                    .map(db::path_text)
+                    .transpose()?,
+                mods_path: db::path_text(&payload.mods_path)?,
+            })
+            .execute(&mut *conn)?;
+    }
 
-    let g = GameStore::get(&app_handle, game_id, move |game| {
-        game.saves_path = payload.saves_path;
-
-        game.mods_path = payload.mods_path;
-
-        game.game_path = payload.game_path;
-
-        Ok(GameResponseDto::from_store(game.clone(), &steam_config))
-    })
-    .await?;
-
-    start_game_watchers(app_state, g.mods_path, &g.workshop_path, &g.saves_path).await;
+    let workshop_path =
+        SteamConfig::from_app_handle(&app_handle)?.retrieve_steam_workshop_path(game_id);
+    start_game_watchers(
+        app_state,
+        payload.mods_path,
+        &workshop_path,
+        &payload.saves_path,
+    )
+    .await;
 
     Ok(())
 }
@@ -372,29 +415,62 @@ async fn start_game_watchers(
     state.folder_watcher.set_watchers(&folders);
 }
 
-#[tauri::command]
-
-pub async fn set_default_profile(
-    app_handle: tauri::AppHandle,
-
-    game_id: SupportedGames,
-
+#[tauri::command(async)]
+pub fn set_default_profile(
+    db: tauri::State<'_, Db>,
     profile_id: uuid::Uuid,
 ) -> Result<(), AppError> {
-    GameStore::get(&app_handle, game_id, move |game| {
-        if game.default_profile == Some(profile_id) {
-            return Ok(());
-        }
+    let conn = &mut *db.conn();
+    conn.immediate_transaction(|conn| super::profiles::set_default(conn, &profile_id.to_string()))
+        .map_err(AppError::from)
+}
 
-        if !game.profiles.iter().any(|p| p.id == profile_id) {
-            return Err(AppError::not_found(format!(
-                "Profile {profile_id} not found"
-            )));
-        }
+pub(crate) fn load_game(
+    conn: &mut SqliteConnection,
+    game_id: SupportedGames,
+) -> Result<GameRows, AppError> {
+    let gid = game_id.to_string();
+    let game = games::table
+        .find(&gid)
+        .select(Game::as_select())
+        .first(conn)?;
 
-        game.default_profile = Some(profile_id);
-
-        Ok(())
+    Ok(GameRows {
+        game,
+        profiles: profiles::table
+            .filter(profiles::game_id.eq(&gid))
+            .order(rowid("profiles"))
+            .select(Profile::as_select())
+            .load(conn)?,
+        mod_rows: profile_mods::table
+            .inner_join(profiles::table)
+            .inner_join(mods::table)
+            .filter(profiles::game_id.eq(&gid))
+            .select(ProfileModRow::as_select())
+            .load(conn)?,
+        links: profile_groups::table
+            .inner_join(profiles::table)
+            .filter(profiles::game_id.eq(&gid))
+            .order(rowid("profile_groups"))
+            .select((profile_groups::profile_id, profile_groups::group_id))
+            .load(conn)?,
+        groups: groups::table
+            .filter(groups::game_id.eq(&gid))
+            .order(rowid("groups"))
+            .select(Group::as_select())
+            .load(conn)?,
+        members: group_mods::table
+            .inner_join(mods::table)
+            .filter(mods::game_id.eq(&gid))
+            .order(rowid("group_mods"))
+            .select((group_mods::group_id, ModName::as_select()))
+            .load(conn)?,
+        custom_names: mods::table
+            .filter(mods::game_id.eq(&gid))
+            .filter(mods::custom_name.is_not_null())
+            .select((mods::name, mods::custom_name.assume_not_null()))
+            .load::<(String, String)>(conn)?
+            .into_iter()
+            .collect(),
     })
-    .await
 }

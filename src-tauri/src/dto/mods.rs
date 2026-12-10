@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::{mods::pack::ModPack, stores::games::ProfileModInfo};
+use crate::{db::models::ModName, mods::pack::ModPack};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8,47 +8,41 @@ pub struct ModResponseDto {
     pub name: String,
     pub custom_name: Option<String>,
     pub path: Option<PathBuf>,
+    /// Linked groups providing this mod, `None` when there are none.
     pub groups: Option<Vec<uuid::Uuid>>,
+    pub added_by_user: bool,
     pub enabled: bool,
     pub order: u32,
     pub can_enable: bool,
     pub last_updated: Option<String>,
     pub from_steam_workshop: bool,
     pub image: Option<PathBuf>,
-    pub dependencies: Option<Vec<(bool, String)>>, // this will be populated at runtime based on the mod pack's dependencies
+    pub dependencies: Option<Vec<(bool, String)>>,
+}
+
+pub struct ProfileMod<'a> {
+    pub pack: &'a ModName,
+    pub enabled: bool,
+    pub order: u32,
+    pub added_by_user: bool,
 }
 
 impl ModResponseDto {
-    pub fn new(
-        mod_info: &ProfileModInfo,
-        mod_pack: Option<ModPack>,
-        custom_name: Option<String>,
-    ) -> Self {
-        let (path, last_updated, from_steam_workshop, image, dependencies) = match mod_pack {
-            Some(pack) => (
-                Some(pack.path),
-                pack.last_updated,
-                pack.from_steam_workshop,
-                pack.image,
-                Some(pack.dependencies),
-            ),
-            None => (None, None, false, None, None),
-        };
-
-        let can_enable = path.is_some(); // this will be updated at runtime based on whether the mod file exists or not
-
+    pub fn new(entry: &ProfileMod, groups: Vec<uuid::Uuid>, mod_pack: Option<&ModPack>) -> Self {
+        let can_enable = mod_pack.is_some();
         Self {
-            order: mod_info.order,
-            name: mod_info.name.clone(),
-            custom_name,
-            path,
-            groups: mod_info.groups.clone(),
-            enabled: can_enable && mod_info.enabled,
+            name: entry.pack.name.clone(),
+            custom_name: entry.pack.custom_name.clone(),
+            path: mod_pack.map(|p| p.path.clone()),
+            groups: (!groups.is_empty()).then_some(groups),
+            added_by_user: entry.added_by_user,
+            enabled: can_enable && entry.enabled,
+            order: entry.order,
             can_enable,
-            last_updated, // this will be updated at runtime based on the mod file's last modified date
-            from_steam_workshop, // this will be updated at runtime based on whether the mod is from the steam workshop or not
-            image,
-            dependencies,
+            last_updated: mod_pack.and_then(|p| p.last_updated.clone()),
+            from_steam_workshop: mod_pack.is_some_and(|p| p.from_steam_workshop),
+            image: mod_pack.and_then(|p| p.image.clone()),
+            dependencies: mod_pack.map(|p| p.dependencies.clone()),
         }
     }
 }
@@ -58,6 +52,5 @@ impl ModResponseDto {
 pub struct ModRequestDto {
     pub name: String,
     pub enabled: bool,
-    pub groups: Option<Vec<uuid::Uuid>>,
     pub order: Option<u32>,
 }

@@ -1,15 +1,21 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 use crate::{
+    db::{
+        self,
+        models::{GameRows, ModName, ProfileModRow},
+    },
     dto::{
         groups::GroupResponseDto, packs::PackResponseDto, profiles::ProfileResponseDto,
         saves::SaveResponseDto,
     },
     mods::pack,
     resolve_existing_path,
-    stores::games,
     supported_games::SupportedGames,
-    utils::steam::SteamConfig,
+    utils::{ErrorCode, steam::SteamConfig},
 };
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -36,60 +42,97 @@ pub struct GameResponseDto {
 }
 
 impl GameResponseDto {
-    pub fn from_store(store: games::GameStore, steam_config: &SteamConfig) -> Self {
-        let mods_path = resolve_existing_path!(&store.mods_path);
-        let workshop_path = steam_config.retrieve_steam_workshop_path(store.game_id);
+    pub fn new(rows: GameRows, steam_config: &SteamConfig) -> Result<Self, ErrorCode> {
+        let game_id = SupportedGames::try_from(rows.game.id.clone()).map_err(|e| {
+            log::error!("{e}");
+            ErrorCode::InternalError
+        })?;
+        let game_path = PathBuf::from(rows.game.game_path);
+        let saves_path = rows.game.saves_path.map(PathBuf::from);
+        let mods_path = PathBuf::from(rows.game.mods_path);
+        let workshop_path = steam_config.retrieve_steam_workshop_path(game_id);
 
-        if mods_path.is_none() {
-            log::warn!(
-                "Mods path not resolved for game {:?}: {}",
-                store.game_id,
-                store.mods_path.display()
-            );
-        }
-
-        let mods = match &mods_path {
+        let packs = match resolve_existing_path!(&mods_path) {
             Some(path) => {
-                let mods = pack::ModPack::retrieve_mods(store.game_id, path, &workshop_path);
-                log::info!("Loaded {} mod(s) for game {:?}", mods.len(), store.game_id);
-                mods
+                let packs = pack::ModPack::retrieve_mods(game_id, &path, &workshop_path);
+                log::info!("Loaded {} mod(s) for game {:?}", packs.len(), game_id);
+                packs
             }
-            None => vec![],
-        };
-
-        let custom_names = store.mod_custom_names.clone();
-        let profiles: Vec<ProfileResponseDto> = store
-            .profiles
-            .into_iter()
-            .map(|profile| ProfileResponseDto::new(profile, &mods, &custom_names))
-            .collect();
-
-        let saves = match &store.saves_path {
-            Some(path) => Self::get_saves(path),
             None => {
-                log::debug!("No saves_path configured for game {:?}", store.game_id);
+                log::warn!(
+                    "Mods path not resolved for game {:?}: {}",
+                    game_id,
+                    mods_path.display()
+                );
                 vec![]
             }
         };
 
-        Self {
-            game_id: store.game_id,
-            game_path: store.game_path,
-            saves_path: store.saves_path,
-            mods_path: store.mods_path,
-            workshop_path,
-            saves,
-            mods: Self::mods_to_dto(&mods),
-            default_profile: store
-                .default_profile
-                .or(profiles.first().map(|profile| profile.id)),
-            profiles,
-            groups: store
-                .groups
-                .into_iter()
-                .map(GroupResponseDto::from)
-                .collect(),
+        let mut members: HashMap<&str, Vec<&ModName>> = HashMap::new();
+        for (group_id, pack) in &rows.members {
+            members.entry(group_id.as_str()).or_default().push(pack);
         }
+        let mut mod_rows: HashMap<&str, Vec<&ProfileModRow>> = HashMap::new();
+        for row in &rows.mod_rows {
+            mod_rows
+                .entry(row.profile_id.as_str())
+                .or_default()
+                .push(row);
+        }
+        let mut links: HashMap<&str, Vec<&str>> = HashMap::new();
+        for (profile_id, group_id) in &rows.links {
+            links.entry(profile_id.as_str()).or_default().push(group_id);
+        }
+
+        let profiles = rows
+            .profiles
+            .iter()
+            .map(|p| {
+                ProfileResponseDto::new(
+                    p,
+                    mod_rows.get(p.id.as_str()).map_or(&[], Vec::as_slice),
+                    links.get(p.id.as_str()).map_or(&[], Vec::as_slice),
+                    &members,
+                    &packs,
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let groups = rows
+            .groups
+            .iter()
+            .map(|g| {
+                Ok(GroupResponseDto::new(
+                    db::parse_uuid(&g.id)?,
+                    g.name.clone(),
+                    members.get(g.id.as_str()).map_or(&[], Vec::as_slice),
+                ))
+            })
+            .collect::<Result<Vec<_>, ErrorCode>>()?;
+        let default_profile = match rows.profiles.iter().find(|p| p.is_default) {
+            Some(p) => Some(db::parse_uuid(&p.id)?),
+            None => profiles.first().map(|p| p.id),
+        };
+
+        let saves = match &saves_path {
+            Some(path) => Self::get_saves(path),
+            None => {
+                log::debug!("No saves_path configured for game {:?}", game_id);
+                vec![]
+            }
+        };
+
+        Ok(Self {
+            mods: Self::mods_to_dto(&packs, &rows.custom_names),
+            profiles,
+            groups,
+            saves,
+            default_profile,
+            game_id,
+            game_path,
+            saves_path,
+            mods_path,
+            workshop_path,
+        })
     }
 
     fn get_saves(folder_path: &Path) -> Vec<SaveResponseDto> {
@@ -106,11 +149,15 @@ impl GameResponseDto {
         saves
     }
 
-    fn mods_to_dto(mods: &[pack::ModPack]) -> Vec<PackResponseDto> {
+    fn mods_to_dto(
+        mods: &[pack::ModPack],
+        custom_names: &HashMap<String, String>,
+    ) -> Vec<PackResponseDto> {
         mods.iter()
             .map(|pack| {
                 let pack = pack.clone();
                 PackResponseDto {
+                    custom_name: custom_names.get(&pack.name).cloned(),
                     name: pack.name,
                     path: pack.path,
                     image: pack.image,
