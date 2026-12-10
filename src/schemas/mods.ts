@@ -6,6 +6,7 @@ export const ModResponseSchema = z.object({
   path: z.string().nullish(),
   enabled: z.boolean(),
   groups: z.array(z.string()).nullish(),
+  addedByUser: z.boolean(),
   order: z.number().nullish(),
   canEnable: z.boolean(),
   lastUpdated: z.string().nullish(),
@@ -20,6 +21,5 @@ export const ModResponseSchema = z.object({
 export const ModRequestSchema = z.object({
   name: z.string(),
   enabled: z.boolean(),
-  groups: z.array(z.string()).nullish(),
   order: z.number().nullish(),
 })
