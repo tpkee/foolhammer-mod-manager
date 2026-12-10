@@ -173,7 +173,6 @@
 </template>
 
 <script lang="ts" setup>
-import type { ProfileResponseDto } from '~/types/dto'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 
 type StartWith = 'all' | 'empty'
@@ -375,7 +374,6 @@ async function createFirstProfile() {
     ? gameStore.getGameMods.map(mod => ({
         name: mod.name,
         enabled: true,
-        groups: null,
         order: null,
       }))
     : []
@@ -388,7 +386,7 @@ async function createFirstProfile() {
     await useTauriInvoke('set_default_profile', { gameId, profileId })
   }
   else {
-    const created = await useTauriInvoke<ProfileResponseDto>('create_profile', {
+    profileId = await useTauriInvoke<string>('create_profile', {
       payload: {
         gameId,
         name,
@@ -398,7 +396,6 @@ async function createFirstProfile() {
         mods,
       },
     })
-    profileId = created.id
   }
 
   gameStore.setProfile(profileId)

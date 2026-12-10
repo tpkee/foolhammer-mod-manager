@@ -1,5 +1,3 @@
-import type { ProfileResponseDto } from '~/types/dto'
-
 /** Profile actions shared by the profile switcher and the Profiles page. */
 export function useProfileActions() {
   const { t } = useI18n()
@@ -27,7 +25,7 @@ export function useProfileActions() {
       return
 
     const source = gameStore.getProfiles.find(p => p.id === options.copyFrom)
-    const created = await useTauriInvoke<ProfileResponseDto>('create_profile', {
+    const createdId = await useTauriInvoke<string>('create_profile', {
       payload: {
         gameId,
         name: options.name,
@@ -39,13 +37,12 @@ export function useProfileActions() {
           .map((mod, i) => ({
             name: mod.name,
             enabled: mod.enabled,
-            groups: mod.groups ?? null,
             order: i + 1,
           })),
       },
     })
 
-    gameStore.setProfile(created.id)
+    gameStore.setProfile(createdId)
     await gameStore.fetchGame()
     toast(t('profiles.toasts.created', { name: options.name }))
   }

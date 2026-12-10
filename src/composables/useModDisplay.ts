@@ -10,9 +10,12 @@ export function useModDisplay() {
 
   const showFileNames = computed(() => settingsStore.settings?.invertModNames ?? false)
 
-  /** Custom names are set game-wide, so any profile's copy of the mod knows it. */
   const customNames = computed(() => {
     const names = new Map<string, string>()
+    for (const pack of gameStore.getGameMods) {
+      if (pack.customName)
+        names.set(pack.name, pack.customName)
+    }
     for (const profile of gameStore.getProfiles) {
       for (const mod of profile.mods) {
         if (mod.customName)

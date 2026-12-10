@@ -200,7 +200,7 @@ export const useDraftStore = defineStore('draftStore', () => {
 
   function removeMod(name: string) {
     edit((draft) => {
-      draft.mods = draft.mods.filter(m => m.name !== name)
+      draft.mods = draft.mods.filter(mod => mod.name !== name || !!mod.groups?.length)
     })
   }
 
@@ -232,7 +232,8 @@ export const useDraftStore = defineStore('draftStore', () => {
   function unlinkGroup(groupId: string) {
     edit((draft) => {
       draft.groups = draft.groups.filter(g => g !== groupId)
-      // Like the backend: a mod only there because of linked groups leaves with the last one
+      // Like the backend: hand-added mods stay; a group's mod leaves with the last group
+      // providing it (the backend keeps its state for when the group is linked again)
       draft.mods = draft.mods.filter((mod) => {
         if (!mod.groups?.includes(groupId))
           return true
@@ -240,7 +241,7 @@ export const useDraftStore = defineStore('draftStore', () => {
         mod.groups = rest.length
           ? rest
           : null
-        return rest.length > 0
+        return mod.addedByUser || rest.length > 0
       })
     })
   }
@@ -268,7 +269,6 @@ export const useDraftStore = defineStore('draftStore', () => {
         mods: draft.mods.map((mod, i) => ({
           name: mod.name,
           enabled: mod.enabled,
-          groups: mod.groups ?? null,
           order: i + 1,
         })),
       })
@@ -320,6 +320,7 @@ export const useDraftStore = defineStore('draftStore', () => {
       groups: groupId
         ? [groupId]
         : null,
+      addedByUser: !groupId,
       order: null,
     }
   }

@@ -2,6 +2,7 @@ use tauri::{Manager, async_runtime::Mutex};
 use tauri_plugin_log::{Target, TargetKind};
 
 pub mod commands;
+pub mod db;
 pub mod defaults;
 pub mod dto;
 pub mod events;
@@ -62,6 +63,24 @@ pub fn run() {
                 .expect("Failed to build settings store");
 
             app.manage(Mutex::new(default_state));
+            match db::Db::open_for_app(app_handle) {
+                Ok(db) => {
+                    app.manage(db);
+                }
+                Err(_) => {
+                    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                    let path = utils::path::generate_store_path(app_handle, "foolhammer.db");
+                    let exit_handle = app_handle.clone();
+                    app.dialog()
+                        .message(format!(
+                            "Foolhammer could not open its database at\n{}\n\nCheck that the folder is writable, or move the file aside to start fresh. Details are in the log.",
+                            path.display()
+                        ))
+                        .title("Database error")
+                        .kind(MessageDialogKind::Error)
+                        .show(move |_| exit_handle.exit(1));
+                }
+            }
 
             Ok(())
         })
@@ -75,14 +94,11 @@ pub fn run() {
             commands::games::get_game,
             commands::games::set_default_profile,
             commands::profiles::create_profile,
-            commands::profiles::update_profile,
             commands::profiles::rename_profile,
             commands::profiles::rename_mod,
             commands::profiles::delete_profile,
             commands::profiles::toggle_manual_mode,
             commands::profiles::set_profile_mods,
-            commands::profiles::add_profile_mods,
-            commands::profiles::remove_profile_mods,
             commands::settings::get_user_settings,
             commands::settings::set_default_game,
             commands::settings::set_invert_mod_names,
@@ -91,12 +107,9 @@ pub fn run() {
             commands::settings::update_settings,
             commands::settings::get_log_directory,
             commands::groups::create_group,
-            commands::groups::update_group,
             commands::groups::rename_group,
             commands::groups::delete_group,
             commands::groups::set_group_mods,
-            commands::groups::add_group_mods,
-            commands::groups::remove_group_mods,
             commands::groups::add_group_profile,
             commands::groups::remove_group_profile,
             commands::groups::set_groups_profile,

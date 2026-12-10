@@ -1,9 +1,14 @@
 use crate::{
-    dto::mods::{ModRequestDto, ModResponseDto},
+    db::{
+        self,
+        models::{ModName, Profile, ProfileModRow},
+    },
+    dto::mods::{ModRequestDto, ModResponseDto, ProfileMod},
     mods::{pack::ModPack, sort::SortMods},
-    stores::games,
     supported_games::SupportedGames,
+    utils::ErrorCode,
 };
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,48 +34,82 @@ pub struct ProfileResponseDto {
 
 impl ProfileResponseDto {
     pub fn new(
-        mut profile: games::Profile,
-        game_mods: &[ModPack],
-        custom_names: &std::collections::HashMap<String, String>,
-    ) -> Self {
-        let mods = Self::map_mods_to_dto(&mut profile, game_mods, custom_names);
+        profile: &Profile,
+        rows: &[&ProfileModRow],
+        links: &[&str],
+        members: &HashMap<&str, Vec<&ModName>>,
+        packs: &[ModPack],
+    ) -> Result<Self, ErrorCode> {
+        let groups = links
+            .iter()
+            .map(|id| db::parse_uuid(id))
+            .collect::<Result<Vec<_>, _>>()?;
 
-        Self {
-            id: profile.id,
-            name: profile.name,
-            manual_mode: profile.manual_mode,
-            mods,
-            groups: profile.groups,
-        }
-    }
-
-    fn map_mods_to_dto(
-        profile: &mut games::Profile,
-        mods: &[ModPack],
-        custom_names: &std::collections::HashMap<String, String>,
-    ) -> Vec<ModResponseDto> {
-        if !profile.manual_mode {
-            profile.mods.sort_mods(|m| &m.name);
-
-            for i in 0..profile.mods.len() {
-                profile.mods[i].order = (u32::try_from(i)
-                    .expect("u32 overflow, it wasn't possible to convert usize to u32"))
-                    + 1;
+        let mut providing: HashMap<&str, Vec<uuid::Uuid>> = HashMap::new();
+        let mut provided: Vec<&ModName> = Vec::new();
+        for (link, group) in links.iter().zip(&groups) {
+            for &pack in members.get(link).into_iter().flatten() {
+                let by = providing.entry(pack.name.as_str()).or_default();
+                if by.is_empty() {
+                    provided.push(pack);
+                }
+                by.push(*group);
             }
         }
 
-        profile
-            .mods
+        let own: HashSet<&str> = rows.iter().map(|r| r.pack.name.as_str()).collect();
+        let mut next_order = rows.iter().map(|r| r.load_order).max().unwrap_or(0);
+        let mut entries: Vec<ProfileMod> = rows
             .iter()
-            .map(|mod_info| {
+            .map(|r| ProfileMod {
+                pack: &r.pack,
+                enabled: r.enabled,
+                order: u32::try_from(r.load_order).unwrap_or(0),
+                added_by_user: r.added_by_user,
+            })
+            .collect();
+        for pack in provided {
+            if own.contains(pack.name.as_str()) || !packs.iter().any(|p| p.name == pack.name) {
+                continue;
+            }
+            next_order = next_order.saturating_add(1);
+            entries.push(ProfileMod {
+                pack,
+                enabled: false,
+                order: u32::try_from(next_order).unwrap_or(0),
+                added_by_user: false,
+            });
+        }
+
+        if profile.manual_mode {
+            entries.sort_by_key(|m| m.order);
+        } else {
+            entries.sort_mods(|m| &m.pack.name);
+            for (i, m) in entries.iter_mut().enumerate() {
+                m.order = u32::try_from(i + 1).unwrap_or(u32::MAX);
+            }
+        }
+
+        let mods = entries
+            .iter()
+            .map(|m| {
                 ModResponseDto::new(
-                    mod_info,
-                    mods.iter()
-                        .find(|pack: &&ModPack| pack.name == mod_info.name)
-                        .cloned(),
-                    custom_names.get(&mod_info.name).cloned(),
+                    m,
+                    providing
+                        .get(m.pack.name.as_str())
+                        .cloned()
+                        .unwrap_or_default(),
+                    packs.iter().find(|p| p.name == m.pack.name),
                 )
             })
-            .collect()
+            .collect();
+
+        Ok(Self {
+            id: db::parse_uuid(&profile.id)?,
+            name: profile.name.clone(),
+            manual_mode: profile.manual_mode,
+            mods,
+            groups,
+        })
     }
 }

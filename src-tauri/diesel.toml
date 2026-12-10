@@ -1,0 +1,6 @@
+# Used by `diesel print-schema` to regenerate src/db/schema.rs.
+[print_schema]
+file = "src/db/schema.rs"
+
+[migrations_directory]
+dir = "migrations"

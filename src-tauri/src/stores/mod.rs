@@ -1,4 +1,6 @@
 pub mod games;
+pub mod import;
+pub mod mods;
 pub mod settings;
 
 use crate::utils::AppError;

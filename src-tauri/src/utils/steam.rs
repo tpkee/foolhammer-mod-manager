@@ -3,11 +3,16 @@ use std::path::PathBuf;
 use steamlocate::SteamDir;
 use tauri::Emitter;
 
+use crate::db::{Db, schema::mods};
+use crate::stores::mods::mod_ids;
 use crate::{
     defaults::system::STEAMDIR_INSTANCE, mods::pack::ModPack, resolve_existing_path,
-    stores::StoreDocument, stores::games::GameStore, stores::settings::SettingsStore,
-    supported_games::SupportedGames, utils::AppError,
+    stores::StoreDocument, stores::settings::SettingsStore, supported_games::SupportedGames,
+    utils::AppError,
 };
+use diesel::prelude::*;
+use std::collections::HashSet;
+use tauri::Manager;
 
 #[derive(Debug, Clone, Default)]
 pub struct SteamConfig {
@@ -246,20 +251,25 @@ pub fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_id: Sup
         return;
     };
 
-    // Existing custom names for this game (the gate for "only when missing").
-    let existing =
-        match GameStore::get_store(app_handle, game_id).and_then(|store| GameStore::read(&store)) {
-            Ok(game) => game.mod_custom_names,
-            Err(e) => {
-                log::warn!("Could not read custom names, skipping enrichment: {:?}", e);
-                return;
-            }
-        };
+    let gid = game_id.to_string();
+    let named: QueryResult<HashSet<String>> = mods::table
+        .filter(mods::game_id.eq(&gid))
+        .filter(mods::custom_name.is_not_null())
+        .select(mods::name)
+        .load(&mut *app_handle.state::<Db>().conn())
+        .map(|names| names.into_iter().collect());
+    let existing = match named {
+        Ok(names) => names,
+        Err(e) => {
+            log::warn!("Could not read custom names, skipping enrichment: {:?}", e);
+            return;
+        }
+    };
 
     // Cheap scan: pack_name -> workshop_id for mods lacking a name.
     let pending: Vec<(String, u64)> = ModPack::scan_workshop_ids(&workshop_path)
         .into_iter()
-        .filter(|(name, _)| !existing.contains_key(name))
+        .filter(|(name, _)| !existing.contains(name))
         .collect();
 
     if pending.is_empty() {
@@ -289,25 +299,37 @@ pub fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_id: Sup
         return;
     }
 
-    let persisted = GameStore::get_blocking(app_handle, game_id, |game| {
-        for (name, title) in resolved {
-            // Re-check at write time in case a name was set concurrently.
-            game.mod_custom_names.entry(name).or_insert(title);
-        }
-        Ok(())
-    });
+    let persisted = add_missing_custom_names(&mut app_handle.state::<Db>().conn(), &gid, resolved);
 
     match persisted {
         // Names changed; ask the frontend to reload so they appear without the user
         // having to refresh manually. A re-fetch finds nothing pending, so this
         // settles after a single extra cycle.
-        Ok(()) => {
+        Ok(_) => {
             if let Err(e) = app_handle.emit(crate::events::AppEvent::RefreshGame.into(), ()) {
                 log::warn!("Failed to emit refresh_game after enrichment: {:?}", e);
             }
         }
         Err(e) => log::warn!("Failed to persist fetched workshop names: {:?}", e),
     }
+}
+
+fn add_missing_custom_names(
+    conn: &mut SqliteConnection,
+    game_id: &str,
+    names: Vec<(String, String)>,
+) -> QueryResult<()> {
+    conn.immediate_transaction(|conn| {
+        let packs: Vec<String> = names.iter().map(|(name, _)| name.clone()).collect();
+        let ids = mod_ids(conn, game_id, &packs)?;
+        for (name, title) in names {
+            diesel::update(mods::table.find(ids[&name]))
+                .filter(mods::custom_name.is_null())
+                .set(mods::custom_name.eq(title))
+                .execute(conn)?;
+        }
+        Ok(())
+    })
 }
 
 #[cfg(test)]

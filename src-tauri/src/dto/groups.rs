@@ -1,4 +1,4 @@
-use crate::{stores::games::Group, supported_games::SupportedGames};
+use crate::{db::models::ModName, supported_games::SupportedGames};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,12 +17,12 @@ pub struct GroupRequestDto {
     pub game_id: SupportedGames,
 }
 
-impl From<Group> for GroupResponseDto {
-    fn from(dto: Group) -> Self {
+impl GroupResponseDto {
+    pub fn new(id: uuid::Uuid, name: String, members: &[&ModName]) -> Self {
         Self {
-            id: dto.id,
-            name: dto.name,
-            mods: dto.mods,
+            id,
+            name,
+            mods: members.iter().map(|m| m.name.clone()).collect(),
         }
     }
 }
