@@ -1,6 +1,6 @@
 use crate::{
     commands::helpers::get_game_response_from_store,
-    defaults::games::{DefaultGameInfo, SUPPORTED_GAMES},
+    defaults::games::SUPPORTED_GAMES,
     dto::games::{GameRequestDto, GameResponseDto},
     join_path,
     launchers::{self, GameManager},
@@ -23,16 +23,6 @@ const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[tauri::command]
 
-pub fn check_path_exists(path: &str) -> bool {
-    let exists = std::path::Path::new(path).exists();
-
-    log::trace!("check_path_exists('{}') = {}", path, exists);
-
-    exists
-}
-
-#[tauri::command]
-
 pub fn get_supported_games() -> Vec<SupportedGames> {
     SUPPORTED_GAMES.iter().map(|game| game.game_id).collect()
 }
@@ -49,48 +39,6 @@ pub fn get_installed_games(app_handle: tauri::AppHandle) -> Result<Vec<Supported
         })
         .map(|game| game.game_id)
         .collect())
-}
-
-#[tauri::command]
-
-pub fn get_saves(game_id: SupportedGames) -> Result<Vec<String>, AppError> {
-    let game_info = DefaultGameInfo::find_by_id(game_id)
-        .ok_or_else(|| AppError::not_found(format!("Unsupported game {game_id}")))?;
-
-    let saves_path = PathBuf::from(&game_info.saves_path);
-
-    if !saves_path.exists() {
-        log::warn!(
-            "get_saves: path does not exist for game {:?}: {}",
-            game_id,
-            saves_path.display()
-        );
-
-        return Err(AppError::not_found(format!(
-            "Saves folder not found: {}",
-            saves_path.display()
-        )));
-    }
-
-    let entries = std::fs::read_dir(&saves_path)
-        .map_err(|e| {
-            AppError::internal(format!(
-                "Failed to read saves directory {}: {e}",
-                saves_path.display()
-            ))
-        })?
-        .filter_map(|entry| {
-            entry.ok().and_then(|e| {
-                if e.path().is_file() {
-                    e.file_name().into_string().ok()
-                } else {
-                    None
-                }
-            })
-        })
-        .collect();
-
-    Ok(entries)
 }
 
 #[tauri::command]
