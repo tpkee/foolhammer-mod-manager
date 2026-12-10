@@ -13,12 +13,13 @@
           <button
             v-if="header.column.getCanSort() && !header.column.columnDef.meta?.customHeader"
             type="button"
-            class="-ml-1.5 px-1.5 py-1 rounded-md hover:bg-hover"
+            class="-ml-1.5 px-1.5 py-1 rounded-md hover:bg-hover inline-flex items-center gap-1"
             :class="header.column.getIsSorted() ? 'text-fg font-semibold' : 'text-muted-2'"
             @click="header.column.toggleSorting()"
           >
             <FlexRender :header="header" />
-            {{ getSortArrow(header.column) }}
+            <IconMiArrowUp v-if="header.column.getIsSorted() === 'asc'" aria-hidden="true" class="size-3.5" />
+            <IconMiArrowDown v-else-if="header.column.getIsSorted() === 'desc'" aria-hidden="true" class="size-3.5" />
           </button>
           <FlexRender v-else :header="header" />
         </template>
@@ -34,7 +35,6 @@
 import type { RowData } from '@tanstack/vue-table'
 import type { AppColumn, AppTable } from '~/utils/table'
 import { FlexRender } from '@tanstack/vue-table'
-import { getSortArrow } from '~/utils/sortArrow'
 
 defineProps<{ table: AppTable<T> }>()
 
