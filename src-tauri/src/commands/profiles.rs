@@ -12,13 +12,17 @@ pub async fn create_profile(
 ) -> Result<serde_json::Value, ErrorCode> {
     let game_id = payload.game_id;
 
-    Profile::get_all(&app_handle, game_id, |profiles| {
-        if profiles.iter().any(|p| p.name == payload.name) {
+    GameStore::get(&app_handle, game_id, |game| {
+        if game.profiles.iter().any(|p| p.name == payload.name) {
             return Err(ErrorCode::Conflict);
         }
 
+        let make_default = payload.default.unwrap_or(false);
         let profile: Profile = Profile::from(payload);
-        profiles.push(profile.clone());
+        if make_default {
+            game.default_profile = Some(profile.id);
+        }
+        game.profiles.push(profile.clone());
 
         Ok(serde_json::json!(profile))
     })

@@ -45,9 +45,6 @@ export function useProfileActions() {
       },
     })
 
-    if (options.makeDefault)
-      await useTauriInvoke('set_default_profile', { gameId, profileId: created.id })
-
     gameStore.setProfile(created.id)
     await gameStore.fetchGame()
     toast(t('profiles.toasts.created', { name: options.name }))
