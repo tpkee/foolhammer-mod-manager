@@ -34,3 +34,9 @@ uuid = { version = "1.29.3", features = ["v4"] }
 tauri-plugin-log = "2.10.2"
 log = "0.4.35"
 quick-xml = { version = "0.42.0", features = ["serialize"] }
+diesel = { version = "2.4.1", features = ["sqlite", "returning_clauses_for_sqlite_3_35"] }
+diesel_migrations = { version = "2.4.0", features = ["sqlite"] }
+libsqlite3-sys = { version = "0.40.0", features = ["bundled"] }
+
+[dev-dependencies]
+tauri = { version = "2.13.0", features = ["test"] }
