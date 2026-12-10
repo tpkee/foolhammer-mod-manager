@@ -57,12 +57,10 @@ impl super::GameManager for WindowsLauncher {
         command.raw_arg(game_preset.executable_name);
         command.arg("used_mods.txt;");
 
-        if let Some(save_path) = save_path {
-            log::info!("Loading save: {}", save_path.display());
-            command
-                .arg("game_startup_mode")
-                .arg("campaign_load")
-                .arg(save_path);
+        if let Some(save_name) = super::save_file_name(save_path)? {
+            log::info!("Loading save: {}", save_name);
+            // Raw, so the quotes reach the game as-is instead of being escaped for argv.
+            command.raw_arg(format!("game_startup_mode campaign_load \"{save_name}\";"));
         }
 
         log::info!("Spawning game process");

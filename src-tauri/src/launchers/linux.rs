@@ -236,12 +236,13 @@ impl super::GameManager for LinuxLauncher {
         command.arg(game_preset.executable_name);
         command.arg("used_mods.txt;");
 
-        if let Some(save_path) = save_path {
-            log::info!("Loading save: {}", save_path.display());
+        if let Some(save_name) = super::save_file_name(save_path)? {
+            log::info!("Loading save: {}", save_name);
+            // Wine quotes the name if it has spaces; the `;` ends the statement.
             command
-                .arg("game_startup_mode")
-                .arg("campaign_load")
-                .arg(save_path);
+                .args(["game_startup_mode", "campaign_load"])
+                .arg(save_name)
+                .arg(";");
         }
 
         log::info!("Spawning game process");

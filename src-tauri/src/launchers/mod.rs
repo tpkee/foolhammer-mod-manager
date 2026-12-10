@@ -63,6 +63,27 @@ pub(crate) fn kill_tracked_game(
     Ok(())
 }
 
+/// The arguments that make the game load `save_path` on start, as the game's own script:
+/// `game_startup_mode campaign_load "<save>";`. The game looks the save up by file name
+/// in its saves folder, so the host path isn't passed.
+pub(crate) fn save_file_name(save_path: Option<&PathBuf>) -> Result<Option<String>, String> {
+    let Some(name) = save_path.and_then(|p| p.file_name()) else {
+        return Ok(None);
+    };
+    let name = name.to_string_lossy();
+    Ok(Some(check_name(&name)?.to_string()))
+}
+
+/// The game's script has no escaping, so a `"` or `;` would end the entry early.
+pub(crate) fn check_name(name: &str) -> Result<&str, String> {
+    if name.contains(['"', ';']) {
+        return Err(format!(
+            "{name:?} can't be passed to the game: names can't contain '\"' or ';'"
+        ));
+    }
+    Ok(name)
+}
+
 /// Pick the right launcher for this platform and install. Blocking (the Proton launcher
 /// may download umu-launcher), so call it off the async runtime.
 pub(crate) fn create(
@@ -106,4 +127,20 @@ pub(crate) fn create(
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn steam_config(app_handle: &tauri::AppHandle) -> crate::utils::steam::SteamConfig {
     crate::utils::steam::SteamConfig::from_app_handle(app_handle).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_is_passed_by_file_name() {
+        let save = PathBuf::from("/home/x/saves/my campaign.save");
+        assert_eq!(
+            save_file_name(Some(&save)).unwrap().as_deref(),
+            Some("my campaign.save")
+        );
+        assert_eq!(save_file_name(None).unwrap(), None);
+        assert!(save_file_name(Some(&PathBuf::from("/s/a;b.save"))).is_err());
+    }
 }
