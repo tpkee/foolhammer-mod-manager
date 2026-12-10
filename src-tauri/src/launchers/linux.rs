@@ -125,26 +125,33 @@ impl LinuxLauncher {
             return Err("Failed to get assets from GitHub API response".into());
         };
 
-        let zip: Option<&serde_json::Value> = assets.iter().find(|asset| {
-            let Some(o) = asset.as_object() else {
-                return false;
-            };
+        let asset_name = |asset: &serde_json::Value| -> Option<String> {
+            asset
+                .get("name")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+        };
+        let download_url = |asset: &serde_json::Value| -> Option<String> {
+            asset
+                .get("browser_download_url")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+        };
 
-            let Some(name) = o.get("name").and_then(|v| v.as_str()) else {
-                return false;
-            };
-
-            name.contains("zipapp")
-        });
-
-        let zipapp_url = zip
-            .and_then(|z| z.get("browser_download_url"))
-            .and_then(|v| v.as_str())
-            .ok_or("Failed to get zipapp URL from GitHub API response")?;
+        // The tarball itself, not its `.sha512sum` sibling (both contain "zipapp").
+        let zipapp = assets
+            .iter()
+            .find(|asset| {
+                asset_name(asset)
+                    .is_some_and(|name| name.contains("zipapp") && name.ends_with(".tar"))
+            })
+            .ok_or("Failed to find the zipapp asset in the GitHub API response")?;
+        let zipapp_url =
+            download_url(zipapp).ok_or("Failed to get zipapp URL from GitHub API response")?;
 
         Ok(LauncherRelease {
             release_date: release_date.to_string(),
-            url: zipapp_url.to_string(),
+            url: zipapp_url,
         })
     }
 }
