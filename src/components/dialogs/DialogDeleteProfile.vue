@@ -1,15 +1,15 @@
 <template>
   <app-modal
     v-model:open="open"
-    :title="`Delete “${current?.name ?? ''}”?`"
-    description="The profile and its load order will be removed. Your mods stay installed and other profiles aren’t affected. This can’t be undone."
+    :title="$t('dialogs.deleteProfile.title', { name: current?.name ?? '' })"
+    :description="$t('dialogs.deleteProfile.description')"
   >
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button class="!bg-danger-solid" :loading="isLoading" @click="submit">
-        Delete profile
+        {{ $t('dialogs.deleteProfile.submit') }}
       </app-button>
     </template>
   </app-modal>
@@ -19,6 +19,7 @@
 const props = defineProps<{ profileId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const { toast } = useToast()
 
@@ -45,11 +46,11 @@ async function submit() {
       gameStore.setProfile(next?.id ?? null)
     await gameStore.fetchGame()
     open.value = false
-    toast('Profile deleted')
+    toast(t('dialogs.deleteProfile.success'))
   }
   catch (err) {
     console.error('Failed to delete profile:', err)
-    toast('Couldn’t delete the profile')
+    toast(t('dialogs.deleteProfile.error'))
   }
   finally {
     isLoading.value = false

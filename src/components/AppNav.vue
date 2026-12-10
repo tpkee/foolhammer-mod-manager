@@ -1,29 +1,29 @@
 <template>
   <nav
-    aria-label="Main"
+    :aria-label="$t('nav.label')"
     class="shrink-0 min-h-screen sticky top-0 self-start h-screen box-border bg-rail border-r border-line py-[18px] flex flex-col gap-[22px] overflow-hidden transition-[width] duration-200 motion-reduce:transition-none"
     :class="collapsed ? 'w-[68px] px-2.5' : 'w-[248px] px-3.5'"
   >
     <div class="flex items-center gap-2.5 px-1.5">
       <img src="/app-icon.png" alt="" class="size-7 shrink-0 rounded-lg">
-      <span v-if="!collapsed" class="font-semibold leading-tight tracking-[-0.01em] truncate">Foolhammer Mod Manager</span>
+      <span v-if="!collapsed" class="font-semibold leading-tight tracking-[-0.01em] truncate">{{ $t('app.name') }}</span>
     </div>
 
     <div>
       <p v-if="!collapsed" class="mb-1.5 ml-1.5 text-[11px] font-semibold tracking-[.06em] uppercase text-muted-2">
-        Game
+        {{ $t('nav.game') }}
       </p>
       <DropdownMenuRoot>
         <DropdownMenuTrigger
           class="w-full flex items-center gap-2.5 border border-line-2 rounded-[10px] bg-transparent text-left hover:bg-hover data-[state=open]:bg-hover"
           :class="collapsed ? 'p-1 justify-center' : 'p-2'"
-          :aria-label="collapsed ? `Game: ${getGameName(gameStore.selectedGame)}` : undefined"
+          :aria-label="collapsed ? $t('nav.gameLabel', { name: getGameName(gameStore.selectedGame) }) : undefined"
         >
           <game-chip :game-id="gameStore.selectedGame" class="size-9 shrink-0" />
           <template v-if="!collapsed">
             <span class="flex-1 min-w-0">
               <span class="block font-semibold truncate">{{ getGameName(gameStore.selectedGame) }}</span>
-              <span class="block text-xs text-muted-2">Total War</span>
+              <span class="block text-xs text-muted-2">{{ $t('nav.series') }}</span>
             </span>
             <IconMiChevronDown class="size-4 text-muted-2" />
           </template>
@@ -41,7 +41,7 @@
               @select="gameStore.setGameId(game)"
             >
               <span class="flex-1">{{ getGameName(game) }}</span>
-              <span v-if="settingsStore.settings?.defaultGame === game" class="text-xs text-accent-fg">Default</span>
+              <span v-if="settingsStore.settings?.defaultGame === game" class="text-xs text-accent-fg">{{ $t('profiles.default') }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
@@ -102,7 +102,7 @@
         <app-button
           variant="secondary"
           icon
-          :aria-label="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          :aria-label="collapsed ? $t('nav.expand') : $t('nav.collapse')"
           :aria-expanded="!collapsed"
           @click="collapsed = !collapsed"
         >
@@ -110,7 +110,7 @@
           <IconLucidePanelLeftClose v-else class="size-5" />
         </app-button>
         <template #content>
-          {{ collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
+          {{ collapsed ? $t('nav.expand') : $t('nav.collapse') }}
         </template>
       </app-tooltip>
     </div>
@@ -137,25 +137,25 @@ const collapsed = useLocalStorage('nav-collapsed', false)
 const links = computed(() => [
   {
     to: '/',
-    label: 'Mods',
+    label: t('mods.title'),
     icon: IconMiList,
     count: null,
   },
   {
     to: '/profiles',
-    label: 'Profiles',
+    label: t('profiles.title'),
     icon: IconMiUsers,
     count: gameStore.getProfiles.length,
   },
   {
     to: '/groups',
-    label: 'Groups',
+    label: t('groups.title'),
     icon: IconMiLayers,
     count: gameStore.getGroups.length,
   },
   {
     to: '/settings',
-    label: 'Settings',
+    label: t('settings.title'),
     icon: IconMiSettings,
     count: null,
   },
@@ -164,6 +164,6 @@ const links = computed(() => [
 function getGameName(gameId: Nullable<string>) {
   return gameId
     ? t(`games.${gameId}`)
-    : 'No game'
+    : t('nav.noGame')
 }
 </script>

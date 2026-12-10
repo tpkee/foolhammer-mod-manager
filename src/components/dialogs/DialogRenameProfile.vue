@@ -1,7 +1,7 @@
 <template>
-  <app-modal v-model:open="open" title="Rename profile">
+  <app-modal v-model:open="open" :title="$t('dialogs.renameProfile.title')">
     <form id="rename-profile" class="flex flex-col gap-1.5" @submit.prevent="submit">
-      <app-input v-model="name" label="Name" />
+      <app-input v-model="name" :label="$t('common.name')" />
       <p v-if="nameError && name" class="m-0 text-[13px] text-danger-fg">
         {{ nameError }}
       </p>
@@ -9,10 +9,10 @@
 
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button type="submit" form="rename-profile" :disabled="!!nameError" :loading="isLoading">
-        Rename
+        {{ $t('common.rename') }}
       </app-button>
     </template>
   </app-modal>
@@ -22,6 +22,7 @@
 const props = defineProps<{ profileId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const { toast } = useToast()
 
@@ -46,11 +47,11 @@ async function submit() {
     await useTauriInvoke('rename_profile', { gameId: gameStore.selectedGame, profileId: profile.id, newName })
     await gameStore.fetchGame()
     open.value = false
-    toast(`Renamed to “${newName}”`)
+    toast(t('toasts.renamed', { name: newName }))
   }
   catch (err) {
     console.error('Failed to rename profile:', err)
-    toast('Couldn’t rename the profile')
+    toast(t('dialogs.renameProfile.error'))
   }
   finally {
     isLoading.value = false

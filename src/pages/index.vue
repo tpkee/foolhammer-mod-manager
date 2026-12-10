@@ -4,32 +4,36 @@
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="m-0 text-[22px] font-semibold tracking-[-0.01em]">
-            Mods
+            {{ $t('mods.title') }}
           </h1>
           <p class="mt-1 text-muted">
-            Everything that loads when you play with <strong class="text-fg font-semibold">{{ gameStore.getProfile.name }}</strong>.
+            <i18n-t keypath="mods.subtitle" scope="global">
+              <template #profile>
+                <strong class="text-fg font-semibold">{{ gameStore.getProfile.name }}</strong>
+              </template>
+            </i18n-t>
           </p>
         </div>
         <app-button variant="secondary" class="font-medium" @click="addingMods = true">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          Add mods
+          {{ $t('mods.addMods') }}
         </app-button>
       </div>
 
       <!-- Linked groups -->
       <div class="flex flex-wrap items-center gap-2 mt-3.5 p-1.5 rounded-[10px]">
-        <span class="text-xs text-muted-2 mr-1">Linked groups</span>
+        <span class="text-xs text-muted-2 mr-1">{{ $t('mods.linkedGroups') }}</span>
         <span
           v-for="group in linkedShown"
           :key="group.id"
           class="inline-flex items-center gap-1.5 py-[3px] pr-1 pl-2.5 border border-line-3 rounded-full text-[13px] bg-chip"
         >
           <IconMiLayers class="size-3.5 text-accent-fg" />
-          {{ group.name }} <span class="text-muted-2 text-xs">{{ group.mods.length }} mods</span>
+          {{ group.name }} <span class="text-muted-2 text-xs">{{ $t('mods.modCount', group.mods.length) }}</span>
           <button
             type="button"
             class="size-[22px] rounded-full grid place-items-center text-muted-2 hover:bg-hover"
-            :aria-label="`Unlink ${group.name}`"
+            :aria-label="$t('mods.unlinkGroup', { name: group.name })"
             @click="draft.unlinkGroup(group.id)"
           >
             <IconMiClose class="size-3" />
@@ -42,15 +46,15 @@
           :aria-expanded="showAllLinked"
           @click="showAllLinked = !showAllLinked"
         >
-          {{ showAllLinked ? 'Show less' : `+${linked.length - 3} more` }}
+          {{ showAllLinked ? $t('common.showLess') : $t('common.more', { count: linked.length - 3 }) }}
         </button>
-        <span v-if="!linked.length" class="text-[13px] text-faint">None yet.</span>
+        <span v-if="!linked.length" class="text-[13px] text-faint">{{ $t('mods.noLinkedGroups') }}</span>
         <button
           type="button"
           class="px-3 py-1 border border-dashed border-line-dashed rounded-full text-[13px] text-fg-2 hover:bg-hover"
           @click="linking = true"
         >
-          + Link a group
+          {{ $t('mods.linkGroup') }}
         </button>
       </div>
 
@@ -62,7 +66,7 @@
           class="px-3 py-[7px] border border-field rounded-full text-[13px] text-fg-2 hover:bg-hover"
           @click="table?.clearFilters()"
         >
-          {{ filterCount === 1 ? '1 column filter' : `${filterCount} column filters` }} · Clear
+          {{ $t('mods.columnFilters', filterCount) }} · {{ $t('common.clear') }}
         </button>
         <app-switch
           :model-value="!draft.isAuto"
@@ -70,7 +74,7 @@
           class="ml-auto"
           @update:model-value="draft.setMode($event)"
         >
-          Custom load order
+          {{ $t('mods.customLoadOrder') }}
         </app-switch>
       </div>
 
@@ -89,13 +93,13 @@
 
     <div v-else-if="gameStore.fetchStatus !== 'pending'" class="py-12 px-6 border border-dashed border-line-3 rounded-[14px] text-center text-muted">
       <p class="m-0 mb-1.5 text-fg font-semibold">
-        {{ gameStore.selectedGame ? 'No profile yet' : 'No game selected' }}
+        {{ gameStore.selectedGame ? $t('mods.empty.noProfileTitle') : $t('mods.empty.noGameTitle') }}
       </p>
       <p class="m-0 mb-3.5">
-        {{ gameStore.selectedGame ? 'Create a profile to choose which mods load.' : 'Pick a game in the sidebar, or check its folders in Settings.' }}
+        {{ gameStore.selectedGame ? $t('mods.empty.noProfileText') : $t('mods.empty.noGameText') }}
       </p>
       <app-button v-if="gameStore.selectedGame" variant="secondary" @click="creating = true">
-        New profile
+        {{ $t('profiles.new') }}
       </app-button>
     </div>
 
@@ -109,6 +113,7 @@
 import type { SortingState } from '@tanstack/vue-table'
 import type { ModFilters } from '~/components/TableMods.vue'
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const draft = useDraftStore()
 
@@ -159,9 +164,9 @@ const filterCount = computed(() => {
 
 const orderHint = computed(() => {
   if (draft.isAuto)
-    return 'Sorted by file name, the same way the game loads them. Mods higher up load first.'
+    return t('mods.orderHint.auto')
   return table.value?.canReorder
-    ? 'Drag rows, or select one and press Alt + ↑ / ↓. Mods higher up load first.'
-    : 'To reorder, sort by # (ascending) and clear search and column filters.'
+    ? t('mods.orderHint.custom')
+    : t('mods.orderHint.blocked')
 })
 </script>

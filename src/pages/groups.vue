@@ -3,7 +3,7 @@
     <!-- Group detail, while the game is still loading -->
     <div v-if="requestedId && !selected && isLoading" class="p-6 flex items-center gap-2.5 text-muted" role="status">
       <app-spinner class="size-4 animate-spin" />
-      Loading group…
+      {{ $t('groups.loading') }}
     </div>
 
     <!-- Group detail -->
@@ -14,7 +14,7 @@
         @click="navigateTo('/groups')"
       >
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-        Groups
+        {{ $t('groups.title') }}
       </button>
 
       <div class="flex flex-wrap items-center gap-2.5">
@@ -22,10 +22,10 @@
           {{ selected.name }}
         </h1>
         <app-button variant="secondary" @click="targetId = selected.id; renaming = true">
-          Rename
+          {{ $t('common.rename') }}
         </app-button>
         <app-button variant="danger" @click="targetId = selected.id; deleting = true">
-          Delete
+          {{ $t('common.delete') }}
         </app-button>
       </div>
 
@@ -33,16 +33,16 @@
         <section class="flex-[3_1_420px] min-w-0 flex flex-col gap-2.5">
           <div class="flex items-center gap-2.5">
             <h2 class="m-0 flex-1 text-base font-semibold">
-              Mods <span class="text-muted-2 font-normal">{{ selected.mods.length }}</span>
+              {{ $t('mods.title') }} <span class="text-muted-2 font-normal">{{ selected.mods.length }}</span>
             </h2>
             <app-button variant="secondary" size="sm" @click="targetId = selected.id; addingMods = true">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-              Add mods
+              {{ $t('mods.addMods') }}
             </app-button>
           </div>
 
           <app-table v-model:sorting="modSorting" :data="groupMods" :get-row-id="row => row.name" class="[&_table]:min-w-0">
-            <app-table-column id="name" header="Name" :sort-fn="sortByTitle" sortable>
+            <app-table-column id="name" :header="$t('groups.columns.name')" :sort-fn="sortByTitle" sortable>
               <template #default="{ row }: { row: GroupModRow }">
                 <span class="flex items-center gap-2 min-w-0">
                   <span class="font-medium truncate">{{ row.title }}</span>
@@ -51,7 +51,7 @@
               </template>
             </app-table-column>
 
-            <app-table-column id="source" header="Source" width="90px" cell-class="text-xs text-muted">
+            <app-table-column id="source" :header="$t('groups.columns.source')" width="90px" cell-class="text-xs text-muted">
               <template #default="{ row }: { row: GroupModRow }">
                 {{ row.source }}
               </template>
@@ -62,8 +62,8 @@
                 <button
                   type="button"
                   class="size-[30px] inline-grid place-items-center rounded-[7px] text-muted-2 hover:bg-hover"
-                  title="Remove from group"
-                  :aria-label="`Remove ${row.title} from group`"
+                  :title="$t('groups.removeMod')"
+                  :aria-label="$t('groups.removeModNamed', { name: row.title })"
                   :disabled="isBusy"
                   @click="removeMod(row.name)"
                 >
@@ -74,10 +74,10 @@
 
             <template #empty>
               <p class="m-0 mb-3">
-                No mods in this group yet.
+                {{ $t('groups.noMods') }}
               </p>
               <app-button variant="secondary" size="sm" @click="targetId = selected.id; addingMods = true">
-                Add mods
+                {{ $t('mods.addMods') }}
               </app-button>
             </template>
           </app-table>
@@ -85,13 +85,13 @@
 
         <section class="flex-[2_1_260px] min-w-0 flex flex-col gap-2.5">
           <h2 class="m-0 text-base font-semibold">
-            Linked profiles
+            {{ $t('groups.linkedProfiles') }}
           </h2>
           <p class="m-0 text-[13px] text-muted-2">
-            Linking adds the group’s mods to the profile. Unlinking removes the ones that are only there because of this group.
+            {{ $t('groups.linkedProfilesHint') }}
           </p>
           <p v-if="!linkedProfiles.length" class="m-0 px-3 py-6 border border-line rounded-[10px] text-center text-[13px] text-muted">
-            No profiles yet.
+            {{ $t('groups.noProfiles') }}
           </p>
           <app-checkbox
             v-for="profile in linkedProfiles"
@@ -117,15 +117,15 @@
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="m-0 text-[22px] font-semibold tracking-[-0.01em]">
-            Groups
+            {{ $t('groups.title') }}
           </h1>
           <p class="mt-1 text-muted max-w-[620px]">
-            Reusable sets of mods. Linked profiles get the group’s mods and stay in sync.
+            {{ $t('groups.subtitle') }}
           </p>
         </div>
         <app-button :disabled="!gameStore.selectedGame" @click="creating = true">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          New group
+          {{ $t('groups.new') }}
         </app-button>
       </div>
 
@@ -142,7 +142,7 @@
           </template>
         </app-table-column>
 
-        <app-table-column id="name" header="Name" :sort-fn="sortByName" sortable :span="5">
+        <app-table-column id="name" :header="$t('groups.columns.name')" :sort-fn="sortByName" sortable :span="5">
           <template #default="{ row }: { row: GroupRow }">
             <button type="button" class="max-w-full py-1 text-left font-medium truncate">
               {{ row.name }}
@@ -150,13 +150,13 @@
           </template>
         </app-table-column>
 
-        <app-table-column id="mods" header="Mods" :sort-fn="sortByMods" sortable :span="2" cell-class="text-[13px] text-fg-2">
+        <app-table-column id="mods" :header="$t('groups.columns.mods')" :sort-fn="sortByMods" sortable :span="2" cell-class="text-[13px] text-fg-2">
           <template #default="{ row }: { row: GroupRow }">
-            {{ row.mods }} {{ row.mods === 1 ? 'mod' : 'mods' }}
+            {{ $t('mods.modCount', row.mods) }}
           </template>
         </app-table-column>
 
-        <app-table-column id="profiles" header="Linked profiles" :sort-fn="sortByProfiles" sortable :span="4" cell-class="text-[13px] text-muted">
+        <app-table-column id="profiles" :header="$t('groups.linkedProfiles')" :sort-fn="sortByProfiles" sortable :span="4" cell-class="text-[13px] text-muted">
           <template #default="{ row }: { row: GroupRow }">
             <span class="block truncate">{{ row.profiles.length ? row.profiles.join(', ') : '—' }}</span>
           </template>
@@ -165,7 +165,7 @@
         <app-table-column id="actions" width="49px" cell-class="text-right">
           <template #default="{ row }: { row: GroupRow }">
             <div class="inline-flex" @click.stop>
-              <app-options :label="`Actions for ${row.name}`" :options="menuFor(row)" align="end" />
+              <app-options :label="$t('common.actionsFor', { name: row.name })" :options="menuFor(row)" align="end" />
             </div>
           </template>
         </app-table-column>
@@ -179,11 +179,11 @@
           <th class="py-1.5 px-[5px] pl-3.5 font-normal">
             <label class="flex items-center gap-1.5 px-2 border border-field rounded-[7px] bg-bg focus-within:border-accent">
               <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A93A1" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <span class="sr-only">Filter groups by name</span>
+              <span class="sr-only">{{ $t('groups.filterLabel') }}</span>
               <input
                 v-model="query"
                 type="search"
-                placeholder="Filter by name"
+                :placeholder="$t('common.filterByName')"
                 class="flex-1 min-w-0 bg-transparent border-0 py-[5px] text-xs text-fg outline-none placeholder:text-faint"
               >
             </label>
@@ -193,22 +193,22 @@
 
         <template #empty>
           <template v-if="!gameStore.selectedGame">
-            Pick a game to see its groups.
+            {{ $t('groups.empty.noGame') }}
           </template>
           <template v-else-if="gameStore.fetchStatus === 'error'">
             <p class="m-0 mb-3">
-              Couldn’t load the groups.
+              {{ $t('groups.empty.loadError') }}
             </p>
             <app-button variant="secondary" size="sm" @click="retry">
-              Try again
+              {{ $t('common.tryAgain') }}
             </app-button>
           </template>
           <template v-else>
             <p class="m-0 mb-3">
-              {{ gameStore.getGroups.length ? 'No groups match this filter.' : 'No groups yet.' }}
+              {{ gameStore.getGroups.length ? $t('groups.empty.noMatch') : $t('groups.empty.title') }}
             </p>
             <app-button v-if="!gameStore.getGroups.length" variant="secondary" size="sm" @click="creating = true">
-              New group
+              {{ $t('groups.new') }}
             </app-button>
           </template>
         </template>
@@ -240,6 +240,7 @@ interface GroupModRow {
   source: string
 }
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const display = useModDisplay()
 const { toast } = useToast()
@@ -260,7 +261,7 @@ function openDialog(groupId: string, dialog: Ref<boolean>) {
 const isLoading = computed(() => !!gameStore.selectedGame && gameStore.fetchStatus === 'pending')
 
 function retry() {
-  gameStore.fetchGame().catch(() => toast('Couldn’t load the game'))
+  gameStore.fetchGame().catch(() => toast(t('toasts.gameLoadError')))
 }
 
 // List
@@ -293,20 +294,20 @@ function openGroup(groupId: string) {
 function menuFor(row: GroupRow): AppOption[] {
   return [
     {
-      label: 'Open',
+      label: t('groups.menu.open'),
       callback: () => openGroup(row.id),
     },
     {
-      label: 'Rename…',
+      label: t('common.renameEllipsis'),
       callback: () => openDialog(row.id, renaming),
     },
     {
-      label: 'Add mods…',
+      label: t('groups.menu.addMods'),
       callback: () => openDialog(row.id, addingMods),
     },
     { separator: true, label: '' },
     {
-      label: 'Delete…',
+      label: t('common.deleteEllipsis'),
       danger: true,
       callback: () => openDialog(row.id, deleting),
     },
@@ -343,14 +344,14 @@ async function applyEdit(command: string, args: Record<string, unknown>, failure
 
 function removeMod(name: string) {
   const mods = selected.value?.mods.filter(m => m !== name) ?? []
-  return applyEdit('set_group_mods', { mods }, 'Couldn’t remove the mod')
+  return applyEdit('set_group_mods', { mods }, t('groups.errors.removeMod'))
 }
 
 /** Linking adds the group's mods to the profile; unlinking removes the ones only there because of it. */
 function setLinked(profileId: string, on: boolean) {
   return on
-    ? applyEdit('add_group_profile', { profileId }, 'Couldn’t link the profile')
-    : applyEdit('remove_group_profile', { profileId }, 'Couldn’t unlink the profile')
+    ? applyEdit('add_group_profile', { profileId }, t('groups.errors.link'))
+    : applyEdit('remove_group_profile', { profileId }, t('groups.errors.unlink'))
 }
 
 const modSorting = ref<SortingState>([
@@ -363,7 +364,7 @@ const groupMods = computed<GroupModRow[]>(() => (selected.value?.mods ?? []).map
     name,
     title: display.title(name),
     source: pack
-      ? display.source(pack)
+      ? display.sourceLabel(pack)
       : '',
   }
 }))
@@ -382,12 +383,10 @@ const linkedProfiles = computed(() => {
       name: profile.name,
       on,
       meta: on
-        ? 'Linked'
+        ? t('groups.profileMeta.linked')
         : adds
-          ? `Linking adds ${adds} ${adds === 1
-            ? 'mod'
-            : 'mods'}`
-          : 'Already has all its mods',
+          ? t('groups.profileMeta.adds', adds)
+          : t('groups.profileMeta.hasAll'),
     }
   })
 })

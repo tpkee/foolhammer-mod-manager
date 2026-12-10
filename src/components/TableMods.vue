@@ -16,7 +16,7 @@
         <template #header>
           <app-checkbox
             :model-value="allOn"
-            label="Turn all mods on or off"
+            :label="$t('mods.table.toggleAll')"
             sr-only-label
             :disabled="!draft.totalCount"
             @update:model-value="draft.setAllEnabled(!allOn)"
@@ -33,13 +33,13 @@
               :class="column.getIsSorted() ? 'text-fg font-semibold' : 'text-muted-2'"
               @click="column.toggleSorting()"
             >
-              {{ display.showFileNames.value ? 'File name' : 'Name' }}
+              {{ display.showFileNames.value ? $t('mods.table.fileName') : $t('mods.table.name') }}
               <IconMiArrowUp v-if="column.getIsSorted() === 'asc'" aria-hidden="true" class="size-3.5" />
               <IconMiArrowDown v-else-if="column.getIsSorted() === 'desc'" aria-hidden="true" class="size-3.5" />
             </button>
             <DropdownMenuRoot>
               <DropdownMenuTrigger
-                aria-label="Filter by status"
+                :aria-label="$t('mods.filters.status')"
                 class="size-6 rounded-md grid place-items-center hover:bg-hover"
                 :class="filters.status !== 'all' ? 'text-accent-fg bg-accent-bg' : 'text-muted-2'"
               >
@@ -75,17 +75,17 @@
         </template>
       </app-table-column>
 
-      <app-table-column id="source" header="Source" width="90px" />
+      <app-table-column id="source" :header="$t('mods.table.source')" width="90px" />
 
-      <app-table-column id="updated" header="Updated" :sort-fn="sortByUpdated" sortable width="110px" />
+      <app-table-column id="updated" :header="$t('mods.table.updated')" :sort-fn="sortByUpdated" sortable width="110px" />
 
-      <app-table-column id="groups" header="Groups" width="140px" />
+      <app-table-column id="groups" :header="$t('mods.table.groups')" width="140px" />
 
       <app-table-column id="actions" width="49px" />
 
       <template #filters>
         <th class="py-1.5 px-[5px] pl-3.5 font-normal">
-          <label class="sr-only" for="filter-position">Filter by load order number</label>
+          <label class="sr-only" for="filter-position">{{ $t('mods.filters.position') }}</label>
           <input
             id="filter-position"
             v-model="filters.position"
@@ -100,11 +100,11 @@
         <th class="py-1.5 px-[5px] font-normal">
           <label class="flex items-center gap-1.5 px-2 border border-field rounded-[7px] bg-bg focus-within:border-accent">
             <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A93A1" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <span class="sr-only">Filter by name or file name</span>
+            <span class="sr-only">{{ $t('mods.filters.queryLabel') }}</span>
             <input
               v-model="filters.query"
               type="search"
-              placeholder="Filter by name or file"
+              :placeholder="$t('mods.filters.queryPlaceholder')"
               class="flex-1 min-w-0 bg-transparent border-0 py-[5px] text-xs text-fg outline-none placeholder:text-faint"
             >
           </label>
@@ -112,7 +112,7 @@
         <th class="py-1.5 px-[5px] font-normal">
           <app-select
             v-model="filters.source"
-            label="Filter by source"
+            :label="$t('mods.filters.source')"
             sr-only-label
             :options="sourceOptions"
             :class="{ '[&_button]:border-accent [&_button]:text-accent-pale': filters.source !== 'all' }"
@@ -121,7 +121,7 @@
         <th class="py-1.5 px-[5px] font-normal">
           <PopoverRoot>
             <PopoverTrigger
-              aria-label="Filter by update date"
+              :aria-label="$t('mods.filters.date')"
               class="w-full flex items-center gap-1 px-1.5 py-1 border rounded-[7px] bg-bg text-xs text-left"
               :class="hasDateFilter ? 'border-accent text-accent-pale' : 'border-field text-fg-2'"
             >
@@ -130,17 +130,17 @@
             </PopoverTrigger>
             <PopoverPortal>
               <PopoverContent
-                aria-label="Updated between"
+                :aria-label="$t('mods.filters.updatedBetween')"
                 class="z-50 w-[260px] p-3 bg-menu border border-line-3 rounded-[10px] shadow-menu text-[13px] flex flex-col gap-2.5 animate-fade"
                 :side-offset="4"
                 align="start"
               >
-                <span class="font-semibold">Updated between</span>
+                <span class="font-semibold">{{ $t('mods.filters.updatedBetween') }}</span>
                 <div class="grid grid-cols-2 gap-2">
-                  <label class="flex flex-col gap-1 text-xs text-muted-2">From
+                  <label class="flex flex-col gap-1 text-xs text-muted-2">{{ $t('mods.filters.from') }}
                     <input v-model="filters.dateFrom" type="date" :max="filters.dateTo || undefined" class="min-w-0 bg-bg border border-field rounded-[7px] px-1.5 py-[5px] text-xs text-fg">
                   </label>
-                  <label class="flex flex-col gap-1 text-xs text-muted-2">To
+                  <label class="flex flex-col gap-1 text-xs text-muted-2">{{ $t('mods.filters.to') }}
                     <input v-model="filters.dateTo" type="date" :min="filters.dateFrom || undefined" class="min-w-0 bg-bg border border-field rounded-[7px] px-1.5 py-[5px] text-xs text-fg">
                   </label>
                 </div>
@@ -152,15 +152,15 @@
                     class="px-2.5 py-1 border border-line-3 rounded-full text-xs hover:bg-hover"
                     @click="setLastDays(days)"
                   >
-                    Last {{ days }} days
+                    {{ $t('mods.filters.lastDays', { days }) }}
                   </button>
                 </div>
                 <div class="flex justify-between gap-2 border-t border-line-2 pt-2.5">
                   <button type="button" class="px-2.5 py-[5px] rounded-md text-xs text-accent-fg hover:bg-hover" @click="filters.dateFrom = ''; filters.dateTo = ''">
-                    Clear
+                    {{ $t('common.clear') }}
                   </button>
                   <PopoverClose class="px-3 py-[5px] rounded-md bg-accent text-white text-xs font-semibold hover:brightness-112">
-                    Done
+                    {{ $t('common.done') }}
                   </PopoverClose>
                 </div>
               </PopoverContent>
@@ -170,7 +170,7 @@
         <th class="py-1.5 px-[5px] font-normal">
           <PopoverRoot>
             <PopoverTrigger
-              aria-label="Filter by groups"
+              :aria-label="$t('mods.filters.groups')"
               class="w-full flex items-center gap-1 pl-2 pr-1.5 py-1 border rounded-[7px] bg-bg text-xs text-left"
               :class="filters.groups.length ? 'border-accent text-accent-pale' : 'border-field text-fg-2'"
             >
@@ -186,8 +186,8 @@
                 <input
                   v-model="groupQuery"
                   type="search"
-                  aria-label="Search groups"
-                  placeholder="Search groups"
+                  :aria-label="$t('mods.filters.searchGroups')"
+                  :placeholder="$t('mods.filters.searchGroups')"
                   class="w-full mb-1 bg-bg border border-field rounded-lg px-2 py-1.5 text-xs outline-none focus:border-accent"
                 >
                 <div class="max-h-64 overflow-y-auto">
@@ -210,7 +210,7 @@
                   class="w-full mt-1 px-2 py-1.5 border-t border-line-2 text-left text-xs text-accent-fg hover:bg-hover"
                   @click="filters.groups = []"
                 >
-                  Clear selection
+                  {{ $t('mods.filters.clearSelection') }}
                 </button>
               </PopoverContent>
             </PopoverPortal>
@@ -233,10 +233,10 @@
 
       <template #empty>
         <p class="m-0 mb-3">
-          {{ draft.totalCount ? 'No mods match your search or filter.' : 'This profile has no mods yet.' }}
+          {{ draft.totalCount ? $t('mods.table.noMatch') : $t('mods.table.empty') }}
         </p>
         <app-button variant="secondary" size="sm" @click="draft.totalCount ? clearFilters() : emit('addMods')">
-          {{ draft.totalCount ? 'Clear search and filter' : 'Add mods' }}
+          {{ draft.totalCount ? $t('mods.table.clearFilters') : $t('mods.addMods') }}
         </app-button>
       </template>
     </app-table>
@@ -287,6 +287,8 @@ function openRename(mod: string) {
 
 const SPACE_PATTERN = / /g
 
+const { t } = useI18n()
+
 // Stores
 const gameStore = useGameStore()
 const draft = useDraftStore()
@@ -295,12 +297,20 @@ const display = useModDisplay()
 // Reactive state
 const groupQuery = ref('')
 
-// Non-reactive state
-const sourceOptions = [
-  { value: 'all', label: 'Any' },
-  { value: 'Workshop', label: 'Workshop' },
-  { value: 'Local', label: 'Local' },
-]
+const sourceOptions = computed(() => [
+  {
+    value: 'all',
+    label: t('mods.filters.any'),
+  },
+  {
+    value: 'Workshop',
+    label: t('mods.source.workshop'),
+  },
+  {
+    value: 'Local',
+    label: t('mods.source.local'),
+  },
+])
 
 // Computed
 const allOn = computed(() => draft.totalCount > 0 && draft.working.mods.every(mod => mod.enabled || !mod.canEnable))
@@ -323,10 +333,26 @@ const getModGroups = computed(() => {
 const statusOptions = computed(() => {
   const total = draft.totalCount
   return [
-    { value: 'all', label: 'All mods', count: total },
-    { value: 'on', label: 'On', count: draft.enabledCount },
-    { value: 'off', label: 'Off', count: total - draft.enabledCount },
-    { value: 'issues', label: 'With problems', count: draft.issueCount },
+    {
+      value: 'all',
+      label: t('mods.status.all'),
+      count: total,
+    },
+    {
+      value: 'on',
+      label: t('mods.status.on'),
+      count: draft.enabledCount,
+    },
+    {
+      value: 'off',
+      label: t('mods.status.off'),
+      count: total - draft.enabledCount,
+    },
+    {
+      value: 'issues',
+      label: t('mods.status.issues'),
+      count: draft.issueCount,
+    },
   ]
 })
 
@@ -339,26 +365,30 @@ const groupOptions = computed(() => {
       label: group.name,
       count: mods.filter(mod => group.mods.includes(mod.name)).length,
     })),
-    { id: 'none', label: 'No group', count: mods.filter(mod => !getModGroups.value.has(mod.name)).length },
+    {
+      id: 'none',
+      label: t('mods.filters.noGroup'),
+      count: mods.filter(mod => !getModGroups.value.has(mod.name)).length,
+    },
   ].filter(option => !query || option.label.toLowerCase().includes(query))
 })
 
 const groupLabel = computed(() => {
   const ids = filters.value.groups
   if (!ids.length)
-    return 'Any'
+    return t('mods.filters.any')
   if (ids.length > 1)
-    return `${ids.length} groups`
+    return t('mods.filters.groupCount', ids.length)
   return ids[0] === 'none'
-    ? 'No group'
-    : gameStore.getGroups.find(g => g.id === ids[0])?.name ?? '1 group'
+    ? t('mods.filters.noGroup')
+    : gameStore.getGroups.find(g => g.id === ids[0])?.name ?? t('mods.filters.groupCount', 1)
 })
 
 const hasDateFilter = computed(() => !!(filters.value.dateFrom || filters.value.dateTo))
 
 const dateLabel = computed(() => {
   if (!hasDateFilter.value)
-    return 'Any'
+    return t('mods.filters.any')
   const short = (value: string) => value
     ? new Date(`${value}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
     : '…'

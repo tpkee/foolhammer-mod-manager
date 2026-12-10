@@ -34,7 +34,7 @@
           <tr v-if="!rows.length">
             <td :colspan="visibleColumns.length" class="px-5 py-10 text-center text-muted">
               <slot name="empty">
-                No results
+                {{ $t('common.noResults') }}
               </slot>
             </td>
           </tr>

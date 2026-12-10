@@ -3,7 +3,7 @@
     <profile-switcher />
     <div class="flex-1" />
     <span v-if="gameStore.getProfile" class="text-[13px] text-muted">
-      {{ draft.enabledCount }} of {{ draft.totalCount }} mods on
+      {{ $t('topBar.modsOn', { enabled: draft.enabledCount, total: draft.totalCount }) }}
     </span>
     <play-button />
   </header>

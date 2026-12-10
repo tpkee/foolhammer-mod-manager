@@ -4,6 +4,7 @@ const WORKSHOP_ID = /content[/\\]\d+[/\\](\d+)/
 
 /** How mods are named and described across the app, following the "show file names" setting. */
 export function useModDisplay() {
+  const { t } = useI18n()
   const settingsStore = useSettingsStore()
   const gameStore = useGameStore()
 
@@ -49,6 +50,13 @@ export function useModDisplay() {
       : 'Local'
   }
 
+  /** `source()` as shown to the user. */
+  function sourceLabel(mod: { fromSteamWorkshop?: Nullable<boolean> }) {
+    return mod.fromSteamWorkshop
+      ? t('mods.source.workshop')
+      : t('mods.source.local')
+  }
+
   function formatDate(value: Nullable<string>) {
     if (!value)
       return '—'
@@ -73,6 +81,7 @@ export function useModDisplay() {
     title,
     subtitle,
     source,
+    sourceLabel,
     formatDate,
     workshopUrl,
   }

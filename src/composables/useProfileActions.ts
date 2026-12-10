@@ -2,6 +2,7 @@ import type { ProfileResponseDto } from '~/types/dto'
 
 /** Profile actions shared by the profile switcher and the Profiles page. */
 export function useProfileActions() {
+  const { t } = useI18n()
   const gameStore = useGameStore()
   const draft = useDraftStore()
   const { toast } = useToast()
@@ -49,7 +50,7 @@ export function useProfileActions() {
 
     gameStore.setProfile(created.id)
     await gameStore.fetchGame()
-    toast(`Profile “${options.name}” created`)
+    toast(t('profiles.toasts.created', { name: options.name }))
   }
 
   /** Makes a profile active, then runs `then`. With unsaved edits it asks first and `then` is skipped. */
@@ -71,9 +72,9 @@ export function useProfileActions() {
       await draft.save()
 
     const names = new Set(gameStore.getProfiles.map(p => p.name))
-    let name = `${current.name} (copy)`
+    let name = t('profiles.copyName', { name: current.name })
     for (let i = 2; names.has(name); i++)
-      name = `${current.name} (copy ${i})`
+      name = t('profiles.copyNameNumbered', { name: current.name, n: i })
 
     await createProfile({ name, copyFrom: current.id })
   }
@@ -85,7 +86,7 @@ export function useProfileActions() {
       return
     await useTauriInvoke('set_default_profile', { gameId, profileId: profile.id })
     await gameStore.fetchGame()
-    toast(`“${profile.name}” is now the default`)
+    toast(t('profiles.toasts.isDefault', { name: profile.name }))
   }
 
   return {

@@ -1,5 +1,386 @@
 {
   "games": {
     "1142710": "Warhammer III"
+  },
+  "common": {
+    "showLess": "Show less",
+    "more": "+{count} more",
+    "clear": "Clear",
+    "tryAgain": "Try again",
+    "actionsFor": "Actions for {name}",
+    "filterByName": "Filter by name",
+    "renameEllipsis": "Rename…",
+    "deleteEllipsis": "Delete…",
+    "rename": "Rename",
+    "delete": "Delete",
+    "browse": "Browse…",
+    "done": "Done",
+    "cancel": "Cancel",
+    "close": "Close",
+    "name": "Name",
+    "optional": "(optional)",
+    "actions": "Actions",
+    "noResults": "No results"
+  },
+  "mods": {
+    "title": "Mods",
+    "subtitle": "Everything that loads when you play with {profile}.",
+    "addMods": "Add mods",
+    "linkedGroups": "Linked groups",
+    "modCount": "{count} mods | {count} mod | {count} mods",
+    "unlinkGroup": "Unlink {name}",
+    "noLinkedGroups": "None yet.",
+    "linkGroup": "+ Link a group",
+    "columnFilters": "{count} column filter | {count} column filters",
+    "customLoadOrder": "Custom load order",
+    "empty": {
+      "noProfileTitle": "No profile yet",
+      "noGameTitle": "No game selected",
+      "noProfileText": "Create a profile to choose which mods load.",
+      "noGameText": "Pick a game in the sidebar, or check its folders in Settings."
+    },
+    "orderHint": {
+      "auto": "Sorted by file name, the same way the game loads them. Mods higher up load first.",
+      "custom": "Drag rows, or select one and press Alt + ↑ / ↓. Mods higher up load first.",
+      "blocked": "To reorder, sort by # (ascending) and clear search and column filters."
+    },
+    "table": {
+      "toggleAll": "Turn all mods on or off",
+      "fileName": "File name",
+      "name": "Name",
+      "source": "Source",
+      "updated": "Updated",
+      "groups": "Groups",
+      "noMatch": "No mods match your search or filter.",
+      "empty": "This profile has no mods yet.",
+      "clearFilters": "Clear search and filter"
+    },
+    "filters": {
+      "status": "Filter by status",
+      "position": "Filter by load order number",
+      "queryLabel": "Filter by name or file name",
+      "queryPlaceholder": "Filter by name or file",
+      "source": "Filter by source",
+      "date": "Filter by update date",
+      "updatedBetween": "Updated between",
+      "from": "From",
+      "to": "To",
+      "lastDays": "Last {days} days",
+      "groups": "Filter by groups",
+      "searchGroups": "Search groups",
+      "clearSelection": "Clear selection",
+      "any": "Any",
+      "noGroup": "No group",
+      "groupCount": "{count} group | {count} groups"
+    },
+    "source": {
+      "workshop": "Workshop",
+      "local": "Local"
+    },
+    "status": {
+      "all": "All mods",
+      "on": "On",
+      "off": "Off",
+      "issues": "With problems"
+    }
+  },
+  "toasts": {
+    "gameLoadError": "Couldn’t load the game",
+    "renamed": "Renamed to “{name}”",
+    "saved": "Changes saved",
+    "saveError": "Couldn’t save your changes"
+  },
+  "profiles": {
+    "title": "Profiles",
+    "subtitle": "Each profile is a complete mod setup. Click one to make it active and edit its mods.",
+    "new": "New profile",
+    "columns": {
+      "name": "Name",
+      "mods": "Mods on",
+      "order": "Load order",
+      "groups": "Linked groups"
+    },
+    "editMods": "Edit mods",
+    "makeActiveAndEdit": "Make active and edit mods",
+    "active": "Active",
+    "default": "Default",
+    "order": {
+      "auto": "Automatic",
+      "custom": "Custom"
+    },
+    "filterLabel": "Filter profiles by name",
+    "empty": {
+      "noGame": "Pick a game to see its profiles.",
+      "loadError": "Couldn’t load the profiles.",
+      "noMatch": "No profiles match this filter.",
+      "title": "No profiles yet",
+      "text": "A profile is one set of mods you play with. You can make one per campaign."
+    },
+    "menu": {
+      "makeActive": "Make active",
+      "duplicate": "Duplicate",
+      "copyFrom": "Copy mods from…",
+      "setDefault": "Set as default"
+    },
+    "errors": {
+      "duplicate": "Couldn’t duplicate the profile",
+      "setDefault": "Couldn’t change the default profile"
+    },
+    "copyName": "{name} (copy)",
+    "copyNameNumbered": "{name} (copy {n})",
+    "toasts": {
+      "created": "Profile “{name}” created",
+      "isDefault": "“{name}” is now the default"
+    }
+  },
+  "groups": {
+    "title": "Groups",
+    "subtitle": "Reusable sets of mods. Linked profiles get the group’s mods and stay in sync.",
+    "loading": "Loading group…",
+    "new": "New group",
+    "columns": {
+      "name": "Name",
+      "source": "Source",
+      "mods": "Mods"
+    },
+    "removeMod": "Remove from group",
+    "removeModNamed": "Remove {name} from group",
+    "noMods": "No mods in this group yet.",
+    "linkedProfiles": "Linked profiles",
+    "linkedProfilesHint": "Linking adds the group’s mods to the profile. Unlinking removes the ones that are only there because of this group.",
+    "noProfiles": "No profiles yet.",
+    "filterLabel": "Filter groups by name",
+    "empty": {
+      "noGame": "Pick a game to see its groups.",
+      "loadError": "Couldn’t load the groups.",
+      "noMatch": "No groups match this filter.",
+      "title": "No groups yet."
+    },
+    "menu": {
+      "open": "Open",
+      "addMods": "Add mods…"
+    },
+    "errors": {
+      "removeMod": "Couldn’t remove the mod",
+      "link": "Couldn’t link the profile",
+      "unlink": "Couldn’t unlink the profile"
+    },
+    "profileMeta": {
+      "linked": "Linked",
+      "adds": "Linking adds {count} mod | Linking adds {count} mods",
+      "hasAll": "Already has all its mods"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Changes are saved as you make them.",
+    "steam": {
+      "title": "Steam",
+      "folder": "Steam folder",
+      "library": "Steam library"
+    },
+    "game": {
+      "default": "Default game",
+      "folder": "Game folder",
+      "required": "(required)",
+      "saves": "Saves folder",
+      "mods": "Local mods folder",
+      "folderRequired": "The game folder is required."
+    },
+    "display": {
+      "title": "Display",
+      "showFileNames": "Show file names instead of display names",
+      "showFileNamesHint": "For example {file} instead of “UI Tweaks”."
+    },
+    "toasts": {
+      "steamSaved": "Steam folders saved",
+      "steamError": "Couldn’t save the Steam folders",
+      "gameSaved": "Game folders saved",
+      "gameError": "Couldn’t save the game folders",
+      "defaultGameError": "Couldn’t set the default game"
+    }
+  },
+  "app": {
+    "name": "Foolhammer Mod Manager"
+  },
+  "gamesShort": {
+    "1142710": "WH3"
+  },
+  "nav": {
+    "label": "Main",
+    "game": "Game",
+    "gameLabel": "Game: {name}",
+    "series": "Total War",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar",
+    "noGame": "No game"
+  },
+  "topBar": {
+    "modsOn": "{enabled} of {total} mods on"
+  },
+  "editBar": {
+    "unsaved": "{count} unsaved change | {count} unsaved changes",
+    "notApplied": "not applied until you save",
+    "undoLabel": "Undo (Ctrl+Z)",
+    "undoTitle": "Undo · Ctrl+Z",
+    "redoLabel": "Redo (Ctrl+Shift+Z)",
+    "redoTitle": "Redo · Ctrl+Shift+Z",
+    "discard": "Discard",
+    "save": "Save changes"
+  },
+  "dates": {
+    "today": "Today, {time}",
+    "yesterday": "Yesterday, {time}"
+  },
+  "playButton": {
+    "play": "Play",
+    "saveAndPlay": "Save & play",
+    "continueLabel": "Continue a campaign from a save",
+    "continueTitle": "Continue a campaign",
+    "continueText": "Launches with “{name}” and loads the save.",
+    "searchSaves": "Search saves",
+    "latest": "Latest",
+    "noSavesMatch": "No saves match.",
+    "noSaves": "No saves found. Check the saves folder in Settings.",
+    "starting": "Starting {name}…",
+    "running": "Running",
+    "stop": "Stop",
+    "savedLaunching": "Saved — launching",
+    "startError": "Couldn’t start the game"
+  },
+  "profileSwitcher": {
+    "profile": "Profile",
+    "switch": "Switch profile",
+    "new": "New profile…",
+    "duplicate": "Duplicate “{name}”",
+    "copyFrom": "Copy mods from another profile…",
+    "setDefault": "Open this profile on start",
+    "delete": "Delete profile…",
+    "meta": "{on} of {total} mods on · {order} order"
+  },
+  "modItem": {
+    "dragLabel": "Drag to reorder {name}",
+    "dragTitle": "Drag, or Alt+↑/↓ to move",
+    "turnOn": "Turn {name} on",
+    "turnOff": "Turn {name} off",
+    "menu": {
+      "resetName": "Reset to file name",
+      "moveTop": "Move to top",
+      "moveBottom": "Move to bottom",
+      "openWorkshop": "Open Workshop page",
+      "remove": "Remove from profile"
+    },
+    "errors": {
+      "resetName": "Couldn’t reset the name",
+      "openWorkshop": "Couldn’t open the Workshop page"
+    }
+  },
+  "dialogs": {
+    "addMods": {
+      "titleGroup": "Add mods to “{name}”",
+      "titleProfile": "Add mods to {name}",
+      "hintGroup": "Linked profiles get them too.",
+      "hintProfile": "Installed mods that aren’t in this profile yet. New Workshop subscriptions show up here on their own.",
+      "search": "Search installed mods",
+      "noMatch": "No installed mods match.",
+      "allInGroup": "Every installed mod is already in this group.",
+      "allInProfile": "Every installed mod is already in this profile.",
+      "submit": "Add {count} mod | Add {count} mods",
+      "error": "Couldn’t add the mods"
+    },
+    "deleteGroup": {
+      "title": "Delete group “{name}”?",
+      "description": "Profiles keep the mods they already have. Only the group is removed.",
+      "submit": "Delete group",
+      "success": "Group deleted",
+      "error": "Couldn’t delete the group"
+    },
+    "deleteProfile": {
+      "title": "Delete “{name}”?",
+      "description": "The profile and its load order will be removed. Your mods stay installed and other profiles aren’t affected. This can’t be undone.",
+      "submit": "Delete profile",
+      "success": "Profile deleted",
+      "error": "Couldn’t delete the profile"
+    },
+    "linkGroup": {
+      "title": "Link a group to {name}",
+      "description": "Its mods are added to this profile and kept in sync.",
+      "link": "Link",
+      "allLinked": "Every group is already linked.",
+      "manage": "Create or edit groups →",
+      "adds": "adds {count}",
+      "allHere": "all already here"
+    },
+    "mergeProfile": {
+      "title": "Copy mods from another profile",
+      "description": "Mods that {name} doesn’t have yet are added at the end. Nothing is removed. You can review before saving.",
+      "thisProfile": "this profile",
+      "submit": "Copy mods",
+      "added": "+{count} new",
+      "nothingNew": "nothing new"
+    },
+    "newGroup": {
+      "selected": "{count} selected",
+      "search": "Search mods",
+      "noMatch": "No mods match your search.",
+      "linkedHint": "Linked profiles get the group’s mods and stay in sync.",
+      "submit": "Create group",
+      "success": "Group “{name}” created",
+      "error": "Couldn’t create the group"
+    },
+    "newProfile": {
+      "startFrom": "Start from",
+      "submit": "Create profile",
+      "error": "Couldn’t create the profile",
+      "empty": "Empty profile",
+      "copyOf": "Copy of {name}"
+    },
+    "renameGroup": {
+      "title": "Rename group",
+      "error": "Couldn’t rename the group"
+    },
+    "renameProfile": {
+      "title": "Rename profile",
+      "error": "Couldn’t rename the profile"
+    },
+    "renameMod": {
+      "title": "Rename mod",
+      "description": "File: {file}. Leave empty to show the file name.",
+      "submit": "Save name",
+      "error": "Couldn’t rename the mod"
+    },
+    "switchProfile": {
+      "title": "Save changes to “{name}”?",
+      "description": "You have unsaved changes. Save them before switching, or discard them.",
+      "submit": "Save and switch"
+    }
+  },
+  "modErrors": {
+    "missingFile": {
+      "label": "File not found",
+      "text": "File not found on disk. You may have unsubscribed from it."
+    },
+    "missingDependency": {
+      "label": "Missing dependency",
+      "text": "Needs “{name}”, which isn’t in this profile."
+    },
+    "dependencyDisabled": {
+      "label": "Dependency turned off",
+      "text": "Needs “{name}”, which is turned off."
+    },
+    "dependencyOrder": {
+      "label": "Dependency loads too late",
+      "text": "“{name}” has to load before this mod."
+    }
+  },
+  "validation": {
+    "profileName": {
+      "required": "Give the profile a name.",
+      "taken": "There is already a profile with this name."
+    },
+    "groupName": {
+      "required": "Give the group a name.",
+      "taken": "There is already a group with this name."
+    }
   }
 }

@@ -2,28 +2,28 @@
   <div class="p-6 flex flex-col gap-[18px] max-w-[860px]">
     <div>
       <h1 class="m-0 text-[22px] font-semibold tracking-[-0.01em]">
-        Settings
+        {{ $t('settings.title') }}
       </h1>
       <p class="mt-1 text-muted">
-        Changes are saved as you make them.
+        {{ $t('settings.subtitle') }}
       </p>
     </div>
 
     <section class="border border-line rounded-[14px] bg-rail p-5 flex flex-col gap-3.5">
       <h2 class="m-0 text-base font-semibold">
-        Steam
+        {{ $t('settings.steam.title') }}
       </h2>
-      <app-input v-model="steam.steamPath" label="Steam folder" mono @change="saveSteam">
+      <app-input v-model="steam.steamPath" :label="$t('settings.steam.folder')" mono @change="saveSteam">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(steam, 'steamPath', saveSteam)">
-            Browse…
+            {{ $t('common.browse') }}
           </app-button>
         </template>
       </app-input>
-      <app-input v-model="steam.steamLibraryPath" label="Steam library" mono @change="saveSteam">
+      <app-input v-model="steam.steamLibraryPath" :label="$t('settings.steam.library')" mono @change="saveSteam">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(steam, 'steamLibraryPath', saveSteam)">
-            Browse…
+            {{ $t('common.browse') }}
           </app-button>
         </template>
       </app-input>
@@ -37,7 +37,7 @@
         </h2>
         <app-checkbox
           :model-value="isDefaultGame"
-          label="Default game"
+          :label="$t('settings.game.default')"
           class="text-[13px]"
           :disabled="isDefaultGame"
           @update:model-value="setDefaultGame"
@@ -45,28 +45,28 @@
       </div>
       <app-input v-model="game.gamePath" mono @change="saveGame">
         <template #label>
-          Game folder <span class="text-faint">(required)</span>
+          {{ $t('settings.game.folder') }} <span class="text-faint">{{ $t('settings.game.required') }}</span>
         </template>
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(game, 'gamePath', saveGame)">
-            Browse…
+            {{ $t('common.browse') }}
           </app-button>
         </template>
       </app-input>
       <p v-if="gameError" class="-mt-2 mb-0 text-[13px] text-danger-fg">
         {{ gameError }}
       </p>
-      <app-input v-model="game.savesPath" label="Saves folder" mono @change="saveGame">
+      <app-input v-model="game.savesPath" :label="$t('settings.game.saves')" mono @change="saveGame">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(game, 'savesPath', saveGame)">
-            Browse…
+            {{ $t('common.browse') }}
           </app-button>
         </template>
       </app-input>
-      <app-input v-model="game.modsPath" label="Local mods folder" mono @change="saveGame">
+      <app-input v-model="game.modsPath" :label="$t('settings.game.mods')" mono @change="saveGame">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(game, 'modsPath', saveGame)">
-            Browse…
+            {{ $t('common.browse') }}
           </app-button>
         </template>
       </app-input>
@@ -74,7 +74,7 @@
 
     <section class="border border-line rounded-[14px] bg-rail p-5 flex flex-col gap-3">
       <h2 class="m-0 text-base font-semibold">
-        Display
+        {{ $t('settings.display.title') }}
       </h2>
       <app-checkbox
         :model-value="display.showFileNames.value"
@@ -83,8 +83,12 @@
       >
         <template #label>
           <span class="flex-col !items-start">
-            <span class="block">Show file names instead of display names</span>
-            <span class="block text-[13px] text-muted-2">For example <span class="font-mono">zzz_ui_tweaks.pack</span> instead of “UI Tweaks”.</span>
+            <span class="block">{{ $t('settings.display.showFileNames') }}</span>
+            <i18n-t keypath="settings.display.showFileNamesHint" tag="span" class="block text-[13px] text-muted-2" scope="global">
+              <template #file>
+                <span class="font-mono">zzz_ui_tweaks.pack</span>
+              </template>
+            </i18n-t>
           </span>
         </template>
       </app-checkbox>
@@ -162,18 +166,18 @@ async function saveSteam() {
         steamLibraryPath: steam.value.steamLibraryPath.trim() || null,
       },
     })
-    toast('Steam folders saved')
+    toast(t('settings.toasts.steamSaved'))
   }
   catch (error) {
     console.error('Failed to save Steam settings:', error)
-    toast('Couldn’t save the Steam folders')
+    toast(t('settings.toasts.steamError'))
   }
 }
 
 async function saveGame() {
   const gamePath = game.value.gamePath.trim()
   if (!gamePath) {
-    gameError.value = 'The game folder is required.'
+    gameError.value = t('settings.game.folderRequired')
     return
   }
   gameError.value = ''
@@ -188,11 +192,11 @@ async function saveGame() {
       },
     })
     await gameStore.fetchGame()
-    toast('Game folders saved')
+    toast(t('settings.toasts.gameSaved'))
   }
   catch (error) {
     console.error('Failed to save game settings:', error)
-    toast('Couldn’t save the game folders')
+    toast(t('settings.toasts.gameError'))
   }
 }
 
@@ -202,7 +206,7 @@ async function setDefaultGame() {
   }
   catch (error) {
     console.error('Failed to set the default game:', error)
-    toast('Couldn’t set the default game')
+    toast(t('settings.toasts.defaultGameError'))
   }
 }
 

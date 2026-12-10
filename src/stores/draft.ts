@@ -247,7 +247,7 @@ export const useDraftStore = defineStore('draftStore', () => {
 
   // ---- Save / discard
 
-  async function save(message = 'Changes saved') {
+  async function save(message = staticTranslation('toasts.saved')) {
     const gameId = gameStore.selectedGame
     const id = profileId.value
     if (!gameId || !id || !isDirty.value)
@@ -282,7 +282,7 @@ export const useDraftStore = defineStore('draftStore', () => {
     }
     catch (error) {
       console.error('Failed to save profile changes:', error)
-      toast('Couldn’t save your changes')
+      toast(staticTranslation('toasts.saveError'))
       throw error
     }
     finally {

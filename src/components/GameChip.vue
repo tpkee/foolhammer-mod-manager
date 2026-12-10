@@ -12,9 +12,9 @@ const props = defineProps<{
   gameId: Nullable<string>
 }>()
 
-const SHORT_NAMES: Record<string, string> = {
-  1142710: 'WH3',
-}
+const { t, te } = useI18n()
 
-const short = computed(() => SHORT_NAMES[props.gameId ?? ''] ?? '?')
+const short = computed(() => props.gameId && te(`gamesShort.${props.gameId}`)
+  ? t(`gamesShort.${props.gameId}`)
+  : '?')
 </script>

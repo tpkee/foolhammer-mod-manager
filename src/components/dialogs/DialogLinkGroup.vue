@@ -1,8 +1,8 @@
 <template>
   <app-modal
     v-model:open="open"
-    :title="`Link a group to ${gameStore.getProfile?.name ?? ''}`"
-    description="Its mods are added to this profile and kept in sync."
+    :title="$t('dialogs.linkGroup.title', { name: gameStore.getProfile?.name ?? '' })"
+    :description="$t('dialogs.linkGroup.description')"
   >
     <div class="flex flex-col gap-1.5">
       <button
@@ -16,23 +16,23 @@
           <span class="block font-medium">{{ option.name }}</span>
           <span class="block text-xs text-muted-2">{{ option.meta }}</span>
         </span>
-        <span class="text-[13px] text-accent-fg">Link</span>
+        <span class="text-[13px] text-accent-fg">{{ $t('dialogs.linkGroup.link') }}</span>
       </button>
       <p v-if="!options.length" class="m-0 text-[13px] text-muted-2">
-        {{ gameStore.getGroups.length ? 'Every group is already linked.' : 'No groups yet.' }}
+        {{ gameStore.getGroups.length ? $t('dialogs.linkGroup.allLinked') : $t('groups.empty.title') }}
       </p>
       <button
         type="button"
         class="self-start py-1.5 border-0 bg-transparent text-accent-fg text-[13px] hover:underline"
         @click="goToGroups"
       >
-        Create or edit groups →
+        {{ $t('dialogs.linkGroup.manage') }}
       </button>
     </div>
 
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
     </template>
   </app-modal>
@@ -41,6 +41,7 @@
 <script lang="ts" setup>
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const draft = useDraftStore()
 
@@ -53,9 +54,9 @@ const options = computed(() => {
       return {
         id: g.id,
         name: g.name,
-        meta: `${g.mods.length} mods · ${adds
-          ? `adds ${adds}`
-          : 'all already here'}`,
+        meta: `${t('mods.modCount', g.mods.length)} · ${adds
+          ? t('dialogs.linkGroup.adds', { count: adds })
+          : t('dialogs.linkGroup.allHere')}`,
       }
     })
 })

@@ -1,19 +1,19 @@
 <template>
   <app-modal
     v-model:open="open"
-    title="Rename mod"
-    :description="`File: ${pack}. Leave empty to show the file name.`"
+    :title="$t('dialogs.renameMod.title')"
+    :description="$t('dialogs.renameMod.description', { file: pack })"
   >
     <form id="rename-mod" @submit.prevent="submit">
-      <app-input v-model="name" label="Name" :placeholder="pack" />
+      <app-input v-model="name" :label="$t('common.name')" :placeholder="pack" />
     </form>
 
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button type="submit" form="rename-mod" :loading="isLoading">
-        Save name
+        {{ $t('dialogs.renameMod.submit') }}
       </app-button>
     </template>
   </app-modal>
@@ -26,6 +26,7 @@ const props = defineProps<{
 }>()
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const display = useModDisplay()
 const { toast } = useToast()
@@ -53,7 +54,7 @@ async function submit() {
   }
   catch (err) {
     console.error('Failed to rename mod:', err)
-    toast('Couldn’t rename the mod')
+    toast(t('dialogs.renameMod.error'))
   }
   finally {
     isLoading.value = false

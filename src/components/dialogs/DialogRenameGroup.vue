@@ -1,7 +1,7 @@
 <template>
-  <app-modal v-model:open="open" title="Rename group">
+  <app-modal v-model:open="open" :title="$t('dialogs.renameGroup.title')">
     <form id="rename-group" class="flex flex-col gap-1.5" @submit.prevent="submit">
-      <app-input v-model="name" label="Name" />
+      <app-input v-model="name" :label="$t('common.name')" />
       <p v-if="nameError && name" class="m-0 text-[13px] text-danger-fg">
         {{ nameError }}
       </p>
@@ -9,10 +9,10 @@
 
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button type="submit" form="rename-group" :disabled="!!nameError" :loading="isLoading">
-        Rename
+        {{ $t('common.rename') }}
       </app-button>
     </template>
   </app-modal>
@@ -22,6 +22,7 @@
 const props = defineProps<{ groupId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const { toast } = useToast()
 
@@ -49,11 +50,11 @@ async function submit() {
     await useTauriInvoke('rename_group', { gameId: gameStore.selectedGame, groupId: group.value.id, newName })
     await gameStore.fetchGame()
     open.value = false
-    toast(`Renamed to “${newName}”`)
+    toast(t('toasts.renamed', { name: newName }))
   }
   catch (err) {
     console.error('Failed to rename group:', err)
-    toast('Couldn’t rename the group')
+    toast(t('dialogs.renameGroup.error'))
   }
   finally {
     isLoading.value = false

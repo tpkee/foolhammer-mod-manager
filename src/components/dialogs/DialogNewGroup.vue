@@ -1,8 +1,8 @@
 <template>
-  <app-modal v-model:open="open" title="New group" :width="720">
+  <app-modal v-model:open="open" :title="$t('groups.new')" :width="720">
     <form id="new-group" class="flex flex-col gap-3.5" @submit.prevent="submit">
       <div class="flex flex-col gap-1.5">
-        <app-input v-model="name" label="Name" @blur="touched = true" />
+        <app-input v-model="name" :label="$t('common.name')" @blur="touched = true" />
         <p v-if="nameError && (touched || name)" class="m-0 text-[13px] text-danger-fg">
           {{ nameError }}
         </p>
@@ -11,9 +11,9 @@
       <div class="flex flex-wrap gap-4">
         <section class="flex-[3_1_280px] min-w-0 flex flex-col gap-2">
           <span class="text-[13px] text-fg-2">
-            Mods <span class="text-muted-2">{{ pickedMods.length }} selected</span>
+            {{ $t('mods.title') }} <span class="text-muted-2">{{ $t('dialogs.newGroup.selected', { count: pickedMods.length }) }}</span>
           </span>
-          <app-input v-model="query" type="search" label="Search mods" sr-only-label placeholder="Search mods" />
+          <app-input v-model="query" type="search" :label="$t('dialogs.newGroup.search')" sr-only-label :placeholder="$t('dialogs.newGroup.search')" />
           <div class="flex flex-col border border-line-2 rounded-[10px] max-h-[300px] overflow-y-auto">
             <app-checkbox
               v-for="pack in mods"
@@ -30,14 +30,14 @@
               </template>
             </app-checkbox>
             <p v-if="!mods.length" class="m-0 p-3 text-[13px] text-muted-2">
-              No mods match your search.
+              {{ $t('dialogs.newGroup.noMatch') }}
             </p>
           </div>
         </section>
 
         <section class="flex-[2_1_200px] min-w-0 flex flex-col gap-2">
           <span class="text-[13px] text-fg-2">
-            Linked profiles <span class="text-muted-2">(optional)</span>
+            {{ $t('groups.linkedProfiles') }} <span class="text-muted-2">{{ $t('common.optional') }}</span>
           </span>
           <app-checkbox
             v-for="profile in gameStore.getProfiles"
@@ -49,12 +49,12 @@
             <template #label>
               <span class="flex-1">
                 <span class="block">{{ profile.name }}</span>
-                <span class="block text-xs text-muted-2">{{ profile.mods.length }} mods</span>
+                <span class="block text-xs text-muted-2">{{ $t('mods.modCount', profile.mods.length) }}</span>
               </span>
             </template>
           </app-checkbox>
           <p class="m-0 text-xs text-faint">
-            Linked profiles get the group’s mods and stay in sync.
+            {{ $t('dialogs.newGroup.linkedHint') }}
           </p>
         </section>
       </div>
@@ -62,10 +62,10 @@
 
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button type="submit" form="new-group" :disabled="!!nameError" :loading="isLoading">
-        Create group
+        {{ $t('dialogs.newGroup.submit') }}
       </app-button>
     </template>
   </app-modal>
@@ -76,6 +76,7 @@ import type { GroupResponseDto } from '~/types/dto'
 
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const display = useModDisplay()
 const { toast } = useToast()
@@ -129,11 +130,11 @@ async function submit() {
       path: '/groups',
       query: { group: group.id },
     })
-    toast(`Group “${groupName}” created`)
+    toast(t('dialogs.newGroup.success', { name: groupName }))
   }
   catch (err) {
     console.error('Failed to create group:', err)
-    toast('Couldn’t create the group')
+    toast(t('dialogs.newGroup.error'))
   }
   finally {
     isLoading.value = false

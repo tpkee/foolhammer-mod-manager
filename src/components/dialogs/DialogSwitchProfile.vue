@@ -1,19 +1,19 @@
 <template>
   <app-modal
     :open="!!target"
-    :title="`Save changes to “${current?.name ?? ''}”?`"
-    description="You have unsaved changes. Save them before switching, or discard them."
+    :title="$t('dialogs.switchProfile.title', { name: current?.name ?? '' })"
+    :description="$t('dialogs.switchProfile.description')"
     @update:open="!$event && (target = null)"
   >
     <template #footer>
       <app-button variant="secondary" @click="target = null">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button variant="secondary" @click="discardAndSwitch">
-        Discard
+        {{ $t('editBar.discard') }}
       </app-button>
       <app-button :loading="draft.isSaving" @click="saveAndSwitch">
-        Save and switch
+        {{ $t('dialogs.switchProfile.submit') }}
       </app-button>
     </template>
   </app-modal>

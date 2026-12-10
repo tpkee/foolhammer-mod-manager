@@ -1,8 +1,8 @@
 <template>
-  <app-modal v-model:open="open" title="New profile">
+  <app-modal v-model:open="open" :title="$t('profiles.new')">
     <form id="new-profile" class="flex flex-col gap-3.5" @submit.prevent="submit">
       <div class="flex flex-col gap-1.5">
-        <app-input v-model="name" label="Name" @input="touched = true" />
+        <app-input v-model="name" :label="$t('common.name')" @input="touched = true" />
         <p v-if="error" class="m-0 text-[13px] text-danger-fg">
           {{ error }}
         </p>
@@ -10,7 +10,7 @@
 
       <fieldset class="border-0 m-0 p-0 flex flex-col gap-1.5">
         <legend class="text-[13px] text-fg-2 mb-1.5 p-0">
-          Start from
+          {{ $t('dialogs.newProfile.startFrom') }}
         </legend>
         <label
           v-for="option in copyOptions"
@@ -23,15 +23,15 @@
         </label>
       </fieldset>
 
-      <app-checkbox v-model="makeDefault" label="Open this profile on start" class="text-[13px]" />
+      <app-checkbox v-model="makeDefault" :label="$t('profileSwitcher.setDefault')" class="text-[13px]" />
     </form>
 
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button type="submit" form="new-profile" :disabled="!!nameError" :loading="isLoading">
-        Create profile
+        {{ $t('dialogs.newProfile.submit') }}
       </app-button>
     </template>
   </app-modal>
@@ -40,6 +40,7 @@
 <script lang="ts" setup>
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const { createProfile } = useProfileActions()
 const { toast } = useToast()
@@ -56,8 +57,16 @@ const error = computed(() => touched.value || name.value
   : '')
 
 const copyOptions = computed(() => [
-  { id: null, label: 'Empty profile', meta: '' },
-  ...gameStore.getProfiles.map(p => ({ id: p.id, label: `Copy of ${p.name}`, meta: `${p.mods.length} mods` })),
+  {
+    id: null,
+    label: t('dialogs.newProfile.empty'),
+    meta: '',
+  },
+  ...gameStore.getProfiles.map(p => ({
+    id: p.id,
+    label: t('dialogs.newProfile.copyOf', { name: p.name }),
+    meta: t('mods.modCount', p.mods.length),
+  })),
 ])
 
 watch(open, (open) => {
@@ -84,7 +93,7 @@ async function submit() {
   }
   catch (err) {
     console.error('Failed to create profile:', err)
-    toast('Couldn’t create the profile')
+    toast(t('dialogs.newProfile.error'))
   }
   finally {
     isLoading.value = false

@@ -18,6 +18,8 @@ interface ModErrorInput {
 export function useModErrors(
   input: MaybeRefOrGetter<ModErrorInput>,
 ): ComputedRef<Map<string, ModError[]>> {
+  const { t } = useI18n()
+
   return computed(() => {
     const { mods, positions } = toValue(input)
     const errors = new Map<string, ModError[]>()
@@ -33,9 +35,9 @@ export function useModErrors(
       if (!mod.canEnable) {
         push(mod.name, {
           type: 'missing_file',
-          label: 'File not found',
+          label: t('modErrors.missingFile.label'),
           pack: mod.name,
-          text: 'File not found on disk. You may have unsubscribed from it.',
+          text: t('modErrors.missingFile.text'),
         })
       }
 
@@ -51,9 +53,9 @@ export function useModErrors(
         if (!dep) {
           push(mod.name, {
             type: 'missing_dependency',
-            label: 'Missing dependency',
+            label: t('modErrors.missingDependency.label'),
             pack: depName,
-            text: `Needs “${depName}”, which isn’t in this profile.`,
+            text: t('modErrors.missingDependency.text', { name: depName }),
           })
           continue
         }
@@ -61,9 +63,9 @@ export function useModErrors(
         if (!dep.enabled) {
           push(mod.name, {
             type: 'dependency_disabled',
-            label: 'Dependency turned off',
+            label: t('modErrors.dependencyDisabled.label'),
             pack: dep.name,
-            text: `Needs “${dep.name}”, which is turned off.`,
+            text: t('modErrors.dependencyDisabled.text', { name: dep.name }),
           })
           continue
         }
@@ -73,9 +75,9 @@ export function useModErrors(
         if (loadBefore && depPos != null && thisPos != null && depPos > thisPos) {
           push(mod.name, {
             type: 'dependency_order',
-            label: 'Dependency loads too late',
+            label: t('modErrors.dependencyOrder.label'),
             pack: dep.name,
-            text: `“${dep.name}” has to load before this mod.`,
+            text: t('modErrors.dependencyOrder.text', { name: dep.name }),
           })
         }
       }

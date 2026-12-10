@@ -3,15 +3,15 @@
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h1 class="m-0 text-[22px] font-semibold tracking-[-0.01em]">
-          Profiles
+          {{ $t('profiles.title') }}
         </h1>
         <p class="mt-1 text-muted max-w-[620px]">
-          Each profile is a complete mod setup. Click one to make it active and edit its mods.
+          {{ $t('profiles.subtitle') }}
         </p>
       </div>
       <app-button :disabled="!gameStore.selectedGame" @click="creating = true">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-        New profile
+        {{ $t('profiles.new') }}
       </app-button>
     </div>
 
@@ -28,33 +28,33 @@
         </template>
       </app-table-column>
 
-      <app-table-column id="name" header="Name" :sort-fn="sortByName" sortable :span="5">
+      <app-table-column id="name" :header="$t('profiles.columns.name')" :sort-fn="sortByName" sortable :span="5">
         <template #default="{ row }: { row: ProfileRow }">
           <button
             type="button"
             class="max-w-full flex items-center gap-2 py-1 text-left"
-            :title="row.isCurrent ? 'Edit mods' : 'Make active and edit mods'"
+            :title="row.isCurrent ? $t('profiles.editMods') : $t('profiles.makeActiveAndEdit')"
           >
             <span class="font-medium truncate">{{ row.name }}</span>
-            <span v-if="row.isCurrent" class="shrink-0 text-[11px] font-semibold text-ok-fg px-2 py-px border border-ok-line rounded-full">Active</span>
-            <span v-if="row.isDefault" class="shrink-0 text-[11px] text-accent-soft bg-accent-bg px-2 py-px rounded-full">Default</span>
+            <span v-if="row.isCurrent" class="shrink-0 text-[11px] font-semibold text-ok-fg px-2 py-px border border-ok-line rounded-full">{{ $t('profiles.active') }}</span>
+            <span v-if="row.isDefault" class="shrink-0 text-[11px] text-accent-soft bg-accent-bg px-2 py-px rounded-full">{{ $t('profiles.default') }}</span>
           </button>
         </template>
       </app-table-column>
 
-      <app-table-column id="mods" header="Mods on" :sort-fn="sortByEnabled" sortable :span="2" cell-class="text-[13px] text-fg-2 tabular-nums">
+      <app-table-column id="mods" :header="$t('profiles.columns.mods')" :sort-fn="sortByEnabled" sortable :span="2" cell-class="text-[13px] text-fg-2 tabular-nums">
         <template #default="{ row }: { row: ProfileRow }">
           {{ row.enabled }} / {{ row.total }}
         </template>
       </app-table-column>
 
-      <app-table-column id="order" header="Load order" :span="2" cell-class="text-[13px] text-muted">
+      <app-table-column id="order" :header="$t('profiles.columns.order')" :span="2" cell-class="text-[13px] text-muted">
         <template #default="{ row }: { row: ProfileRow }">
-          {{ row.isAuto ? 'Automatic' : 'Custom' }}
+          {{ row.isAuto ? $t('profiles.order.auto') : $t('profiles.order.custom') }}
         </template>
       </app-table-column>
 
-      <app-table-column id="groups" header="Linked groups" :sort-fn="sortByGroups" sortable :span="4" cell-class="text-[13px] text-muted">
+      <app-table-column id="groups" :header="$t('profiles.columns.groups')" :sort-fn="sortByGroups" sortable :span="4" cell-class="text-[13px] text-muted">
         <template #default="{ row }: { row: ProfileRow }">
           <span class="block truncate">{{ row.groups.length ? row.groups.join(', ') : '—' }}</span>
         </template>
@@ -66,11 +66,11 @@
         <th class="py-1.5 px-[5px] pl-3.5 font-normal">
           <label class="flex items-center gap-1.5 px-2 border border-field rounded-[7px] bg-bg focus-within:border-accent">
             <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A93A1" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <span class="sr-only">Filter profiles by name</span>
+            <span class="sr-only">{{ $t('profiles.filterLabel') }}</span>
             <input
               v-model="query"
               type="search"
-              placeholder="Filter by name"
+              :placeholder="$t('common.filterByName')"
               class="flex-1 min-w-0 bg-transparent border-0 py-[5px] text-xs text-fg outline-none placeholder:text-faint"
             >
           </label>
@@ -83,7 +83,7 @@
         <table-row :row="row" class="cursor-pointer" :class="{ 'bg-[#14121F]': row.original.isCurrent }" @click="openMods(row.original.id)">
           <template #actions>
             <div class="inline-flex" @click.stop>
-              <app-options :label="`Actions for ${row.original.name}`" :options="menuFor(row.original)" align="end" />
+              <app-options :label="$t('common.actionsFor', { name: row.original.name })" :options="menuFor(row.original)" align="end" />
             </div>
           </template>
         </table-row>
@@ -91,28 +91,28 @@
 
       <template #empty>
         <template v-if="!gameStore.selectedGame">
-          Pick a game to see its profiles.
+          {{ $t('profiles.empty.noGame') }}
         </template>
         <template v-else-if="gameStore.fetchStatus === 'error'">
           <p class="m-0 mb-3">
-            Couldn’t load the profiles.
+            {{ $t('profiles.empty.loadError') }}
           </p>
           <app-button variant="secondary" size="sm" @click="retry">
-            Try again
+            {{ $t('common.tryAgain') }}
           </app-button>
         </template>
         <template v-else-if="gameStore.getProfiles.length">
-          No profiles match this filter.
+          {{ $t('profiles.empty.noMatch') }}
         </template>
         <template v-else>
           <p class="m-0 mb-1.5 text-fg font-semibold">
-            No profiles yet
+            {{ $t('profiles.empty.title') }}
           </p>
           <p class="m-0">
-            A profile is one set of mods you play with. You can make one per campaign.
+            {{ $t('profiles.empty.text') }}
           </p>
           <app-button variant="secondary" size="sm" class="mt-3" @click="creating = true">
-            New profile
+            {{ $t('profiles.new') }}
           </app-button>
         </template>
       </template>
@@ -144,6 +144,7 @@ interface ProfileRow {
   groups: string[]
 }
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const draft = useDraftStore()
 const { pendingSwitch, switchTo, activate, duplicate, setDefault } = useProfileActions()
@@ -160,7 +161,7 @@ const { toast } = useToast()
 const isLoading = computed(() => !!gameStore.selectedGame && gameStore.fetchStatus === 'pending')
 
 function retry() {
-  gameStore.fetchGame().catch(() => toast('Couldn’t load the game'))
+  gameStore.fetchGame().catch(() => toast(t('toasts.gameLoadError')))
 }
 
 async function attempt(action: () => Promise<void>, failure: string) {
@@ -219,26 +220,26 @@ function menuFor(row: ProfileRow): AppOption[] {
   return [
     {
       label: row.isCurrent
-        ? 'Edit mods'
-        : 'Make active',
+        ? t('profiles.editMods')
+        : t('profiles.menu.makeActive'),
       callback: () => row.isCurrent
         ? void navigateTo('/')
         : switchTo(row.id),
     },
     {
-      label: 'Rename…',
+      label: t('common.renameEllipsis'),
       callback: () => {
         targetId.value = row.id
         renaming.value = true
       },
     },
     {
-      label: 'Duplicate',
+      label: t('profiles.menu.duplicate'),
       // Async callbacks keep the menu open with a spinner until they finish
-      callback: () => attempt(() => duplicate(row.id), 'Couldn’t duplicate the profile'),
+      callback: () => attempt(() => duplicate(row.id), t('profiles.errors.duplicate')),
     },
     {
-      label: 'Copy mods from…',
+      label: t('profiles.menu.copyFrom'),
       disabled: onlyOne.value,
       // Copies into the active profile's draft, so make this one active first
       callback: () => activate(row.id, () => merging.value = true),
@@ -247,13 +248,13 @@ function menuFor(row: ProfileRow): AppOption[] {
       ? []
       : [
           {
-            label: 'Set as default',
-            callback: () => attempt(() => setDefault(row.id), 'Couldn’t change the default profile'),
+            label: t('profiles.menu.setDefault'),
+            callback: () => attempt(() => setDefault(row.id), t('profiles.errors.setDefault')),
           },
         ]),
     { separator: true, label: '' },
     {
-      label: 'Delete…',
+      label: t('common.deleteEllipsis'),
       danger: true,
       disabled: onlyOne.value,
       callback: () => {

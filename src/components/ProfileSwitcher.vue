@@ -7,10 +7,10 @@
         {{ current.name.charAt(0).toUpperCase() }}
       </span>
       <span class="text-left">
-        <span class="block text-[11px] text-muted-2 tracking-[.04em] uppercase font-semibold">Profile</span>
+        <span class="block text-[11px] text-muted-2 tracking-[.04em] uppercase font-semibold">{{ $t('profileSwitcher.profile') }}</span>
         <span class="block font-semibold">{{ current.name }}</span>
       </span>
-      <span v-if="isDefault(current.id)" class="text-[11px] font-semibold text-accent-soft bg-accent-bg px-2 py-0.5 rounded-full">Default</span>
+      <span v-if="isDefault(current.id)" class="text-[11px] font-semibold text-accent-soft bg-accent-bg px-2 py-0.5 rounded-full">{{ $t('profiles.default') }}</span>
       <IconMiChevronDown class="size-4 text-muted-2" />
     </DropdownMenuTrigger>
 
@@ -22,7 +22,7 @@
         @close-auto-focus="onCloseAutoFocus"
       >
         <DropdownMenuLabel class="mx-2.5 my-1.5 text-[11px] font-semibold tracking-[.06em] uppercase text-muted-2">
-          Switch profile
+          {{ $t('profileSwitcher.switch') }}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="current.id" @update:model-value="switchTo(String($event))">
           <DropdownMenuRadioItem
@@ -35,7 +35,7 @@
               <span class="block font-medium truncate">{{ profile.name }}</span>
               <span class="block text-xs text-muted-2">{{ profileMeta(profile) }}</span>
             </span>
-            <span v-if="isDefault(profile.id)" class="text-[11px] text-accent-soft">Default</span>
+            <span v-if="isDefault(profile.id)" class="text-[11px] text-accent-soft">{{ $t('profiles.default') }}</span>
             <DropdownMenuItemIndicator>
               <IconMiCheck class="size-4 text-accent-fg" />
             </DropdownMenuItemIndicator>
@@ -44,23 +44,23 @@
 
         <DropdownMenuSeparator class="h-px bg-line-2 my-1.5 mx-1" />
         <DropdownMenuItem :class="itemClass" @select="creating = true">
-          New profile…
+          {{ $t('profileSwitcher.new') }}
         </DropdownMenuItem>
         <DropdownMenuItem :class="itemClass" @select="duplicate()">
-          Duplicate “{{ current.name }}”
+          {{ $t('profileSwitcher.duplicate', { name: current.name }) }}
         </DropdownMenuItem>
         <DropdownMenuItem :class="itemClass" @select="renaming = true">
-          Rename…
+          {{ $t('common.renameEllipsis') }}
         </DropdownMenuItem>
         <DropdownMenuItem :class="itemClass" :disabled="onlyOne" @select="merging = true">
-          Copy mods from another profile…
+          {{ $t('profileSwitcher.copyFrom') }}
         </DropdownMenuItem>
         <DropdownMenuItem v-if="!isDefault(current.id)" :class="itemClass" @select="setDefault()">
-          Open this profile on start
+          {{ $t('profileSwitcher.setDefault') }}
         </DropdownMenuItem>
         <DropdownMenuSeparator class="h-px bg-line-2 my-1.5 mx-1" />
         <DropdownMenuItem class="text-danger-fg" :class="[itemClass]" :disabled="onlyOne" @select="deleting = true">
-          Delete profile…
+          {{ $t('profileSwitcher.delete') }}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenuPortal>
@@ -78,6 +78,7 @@
 <script lang="ts" setup>
 import type { ProfileResponseDto } from '~/types/dto'
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const draft = useDraftStore()
 const { pendingSwitch, switchTo, duplicate, setDefault } = useProfileActions()
@@ -105,9 +106,13 @@ function profileMeta(profile: ProfileResponseDto) {
     ? !draft.isAuto
     : profile.manualMode
   const on = mods.filter(mod => mod.enabled).length
-  return `${on} of ${mods.length} mods on · ${manual
-    ? 'Custom'
-    : 'Automatic'} order`
+  return t('profileSwitcher.meta', {
+    on,
+    total: mods.length,
+    order: manual
+      ? t('profiles.order.custom')
+      : t('profiles.order.auto'),
+  })
 }
 
 // Don't pull focus back to the trigger if an item just opened a dialog

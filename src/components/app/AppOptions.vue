@@ -5,7 +5,7 @@
         <button
           type="button"
           class="size-[30px] grid place-items-center rounded-[7px] text-muted-2 hover:bg-hover data-[state=open]:bg-hover"
-          :aria-label="label"
+          :aria-label="label ?? $t('common.actions')"
         >
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         </button>
@@ -60,7 +60,6 @@ const props = withDefaults(defineProps<{
   label?: string
   align?: 'start' | 'center' | 'end'
 }>(), {
-  label: 'Actions',
   align: 'end',
 })
 

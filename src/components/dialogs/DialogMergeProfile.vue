@@ -1,8 +1,8 @@
 <template>
   <app-modal
     v-model:open="open"
-    title="Copy mods from another profile"
-    :description="`Mods that ${current?.name ?? 'this profile'} doesn’t have yet are added at the end. Nothing is removed. You can review before saving.`"
+    :title="$t('dialogs.mergeProfile.title')"
+    :description="$t('dialogs.mergeProfile.description', { name: current?.name ?? $t('dialogs.mergeProfile.thisProfile') })"
   >
     <div class="flex flex-col gap-1.5">
       <app-checkbox
@@ -21,10 +21,10 @@
 
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button :disabled="!picked.length" @click="submit">
-        Copy mods
+        {{ $t('dialogs.mergeProfile.submit') }}
       </app-button>
     </template>
   </app-modal>
@@ -33,6 +33,7 @@
 <script lang="ts" setup>
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const draft = useDraftStore()
 
@@ -50,8 +51,8 @@ const options = computed(() => {
         id: p.id,
         name: p.name,
         meta: added
-          ? `+${added} new`
-          : 'nothing new',
+          ? t('dialogs.mergeProfile.added', { count: added })
+          : t('dialogs.mergeProfile.nothingNew'),
       }
     })
 })

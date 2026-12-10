@@ -1,15 +1,15 @@
 <template>
   <app-modal
     v-model:open="open"
-    :title="`Delete group “${group?.name ?? ''}”?`"
-    description="Profiles keep the mods they already have. Only the group is removed."
+    :title="$t('dialogs.deleteGroup.title', { name: group?.name ?? '' })"
+    :description="$t('dialogs.deleteGroup.description')"
   >
     <template #footer>
       <app-button variant="secondary" @click="open = false">
-        Cancel
+        {{ $t('common.cancel') }}
       </app-button>
       <app-button class="!bg-danger-solid" :loading="isLoading" @click="submit">
-        Delete group
+        {{ $t('dialogs.deleteGroup.submit') }}
       </app-button>
     </template>
   </app-modal>
@@ -19,6 +19,7 @@
 const props = defineProps<{ groupId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const { toast } = useToast()
 
@@ -35,11 +36,11 @@ async function submit() {
     await gameStore.fetchGame()
     open.value = false
     await navigateTo('/groups')
-    toast('Group deleted')
+    toast(t('dialogs.deleteGroup.success'))
   }
   catch (err) {
     console.error('Failed to delete group:', err)
-    toast('Couldn’t delete the group')
+    toast(t('dialogs.deleteGroup.error'))
   }
   finally {
     isLoading.value = false

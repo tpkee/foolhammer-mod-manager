@@ -16,8 +16,8 @@
           ref="handle"
           type="button"
           class="cursor-grab -ml-1 p-0.5 rounded hover:bg-hover"
-          :aria-label="`Drag to reorder ${title}`"
-          title="Drag, or Alt+↑/↓ to move"
+          :aria-label="$t('modItem.dragLabel', { name: title })"
+          :title="$t('modItem.dragTitle')"
           @keydown="onKeyDown"
         >
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#6B7380"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
@@ -29,7 +29,7 @@
     <template #enabled>
       <app-checkbox
         :model-value="mod.enabled"
-        :label="`Turn ${title} ${mod.enabled ? 'off' : 'on'}`"
+        :label="mod.enabled ? $t('modItem.turnOff', { name: title }) : $t('modItem.turnOn', { name: title })"
         sr-only-label
         :disabled="!mod.canEnable"
         @update:model-value="draft.setEnabled(mod.name, !mod.enabled)"
@@ -64,7 +64,7 @@
     </template>
 
     <template #source>
-      <span class="text-xs text-muted">{{ display.source(mod) }}</span>
+      <span class="text-xs text-muted">{{ display.sourceLabel(mod) }}</span>
     </template>
 
     <template #updated>
@@ -77,7 +77,7 @@
 
     <template #actions>
       <div class="flex justify-end">
-        <app-options :options="options" :label="`Actions for ${title}`" />
+        <app-options :options="options" :label="$t('common.actionsFor', { name: title })" />
       </div>
     </template>
   </table-row>
@@ -104,6 +104,7 @@ const emit = defineEmits<{
   rename: []
 }>()
 
+const { t } = useI18n()
 const gameStore = useGameStore()
 const draft = useDraftStore()
 const display = useModDisplay()
@@ -134,27 +135,31 @@ const options = computed<AppOption[]>(() => {
 
   return [
     {
-      label: 'Rename…',
+      label: t('common.renameEllipsis'),
       callback: () => emit('rename'),
     },
-    { label: 'Reset to file name', hide: !custom, callback: resetName },
     {
-      label: 'Move to top',
+      label: t('modItem.menu.resetName'),
+      hide: !custom,
+      callback: resetName,
+    },
+    {
+      label: t('modItem.menu.moveTop'),
       hide: !props.canReorder,
       callback: () => draft.move(mod.value.name, 'top'),
     },
     {
-      label: 'Move to bottom',
+      label: t('modItem.menu.moveBottom'),
       hide: !props.canReorder,
       callback: () => draft.move(mod.value.name, 'bottom'),
     },
     {
-      label: 'Open Workshop page',
+      label: t('modItem.menu.openWorkshop'),
       hide: !url,
       callback: () => openWorkshop(url!),
     },
     {
-      label: 'Remove from profile',
+      label: t('modItem.menu.remove'),
       danger: true,
       callback: () => draft.removeMod(mod.value.name),
     },
@@ -180,7 +185,7 @@ async function resetName() {
   }
   catch (error) {
     console.error('Failed to reset the mod name:', error)
-    toast('Couldn’t reset the name')
+    toast(t('modItem.errors.resetName'))
   }
 }
 
@@ -190,7 +195,7 @@ async function openWorkshop(url: string) {
   }
   catch (error) {
     console.error('Failed to open the Workshop page:', error)
-    toast('Couldn’t open the Workshop page')
+    toast(t('modItem.errors.openWorkshop'))
   }
 }
 </script>

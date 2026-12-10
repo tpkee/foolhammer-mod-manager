@@ -8,13 +8,13 @@
         @click="play()"
       >
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" /></svg>
-        {{ draft.isDirty ? 'Save & play' : 'Play' }}
+        {{ draft.isDirty ? $t('playButton.saveAndPlay') : $t('playButton.play') }}
       </button>
 
       <PopoverRoot v-model:open="menuOpen">
         <PopoverTrigger
           class="p-2.5 rounded-r-[10px] border-l border-accent-edge bg-accent text-white grid place-items-center hover:enabled:brightness-112"
-          aria-label="Continue a campaign from a save"
+          :aria-label="$t('playButton.continueLabel')"
           :disabled="!canPlay"
         >
           <IconMiChevronDown class="size-4" />
@@ -26,12 +26,12 @@
             align="end"
           >
             <p class="mx-2 mt-1.5 mb-0.5 font-semibold">
-              Continue a campaign
+              {{ $t('playButton.continueTitle') }}
             </p>
             <p class="mx-2 mb-2.5 text-xs text-muted-2">
-              Launches with “{{ gameStore.getProfile?.name }}” and loads the save.
+              {{ $t('playButton.continueText', { name: gameStore.getProfile?.name }) }}
             </p>
-            <app-input v-model="saveQuery" type="search" label="Search saves" sr-only-label placeholder="Search saves" class="mb-1.5" />
+            <app-input v-model="saveQuery" type="search" :label="$t('playButton.searchSaves')" sr-only-label :placeholder="$t('playButton.searchSaves')" class="mb-1.5" />
             <div class="max-h-80 overflow-y-auto">
               <button
                 v-for="save in saves"
@@ -45,10 +45,10 @@
                   <span class="block font-medium truncate">{{ save.name }}</span>
                   <span class="block text-xs text-muted-2">{{ formatWhen(save.lastAccessed ?? save.lastUpdated) }}</span>
                 </span>
-                <span v-if="save.name === latest" class="text-[11px] text-accent-soft">Latest</span>
+                <span v-if="save.name === latest" class="text-[11px] text-accent-soft">{{ $t('playButton.latest') }}</span>
               </button>
               <p v-if="!saves.length" class="m-2 text-[13px] text-muted-2">
-                {{ gameStore.getSaves.length ? 'No saves match.' : 'No saves found. Check the saves folder in Settings.' }}
+                {{ gameStore.getSaves.length ? $t('playButton.noSavesMatch') : $t('playButton.noSaves') }}
               </p>
             </div>
           </PopoverContent>
@@ -63,7 +63,7 @@
       class="flex items-center gap-2.5 px-[18px] py-2.5 rounded-[10px] bg-accent-busy text-accent-pale font-semibold !opacity-100"
     >
       <app-spinner class="size-4 animate-spin" />
-      Starting {{ gameName }}…
+      {{ $t('playButton.starting', { name: gameName }) }}
     </button>
 
     <div
@@ -72,9 +72,9 @@
       class="flex items-center gap-2.5 py-[5px] pr-[5px] pl-3.5 border border-ok-line bg-ok-bg rounded-[10px]"
     >
       <span aria-hidden="true" class="size-2 rounded-full bg-ok" />
-      <span class="text-[13px]"><strong>Running</strong> <span class="text-ok-soft">· {{ runner.runningWith }}</span></span>
+      <span class="text-[13px]"><strong>{{ $t('playButton.running') }}</strong> <span class="text-ok-soft">· {{ runner.runningWith }}</span></span>
       <app-button variant="secondary" size="sm" class="!py-1.5" @click="runner.stop()">
-        Stop
+        {{ $t('playButton.stop') }}
       </app-button>
     </div>
   </div>
@@ -116,11 +116,11 @@ async function play(saveName?: string) {
   menuOpen.value = false
   try {
     if (draft.isDirty)
-      await draft.save('Saved — launching')
+      await draft.save(t('playButton.savedLaunching'))
     await runner.start(gameId, profile.id, saveName ?? profile.name, saveName)
   }
   catch {
-    toast('Couldn’t start the game')
+    toast(t('playButton.startError'))
   }
 }
 
@@ -138,9 +138,9 @@ function formatWhen(value: Nullable<string>) {
   const today = new Date()
   const yesterday = new Date(today.getTime() - 86_400_000)
   if (date.toDateString() === today.toDateString())
-    return `Today, ${time}`
+    return t('dates.today', { time })
   if (date.toDateString() === yesterday.toDateString())
-    return `Yesterday, ${time}`
+    return t('dates.yesterday', { time })
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 </script>
