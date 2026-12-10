@@ -92,9 +92,9 @@ pub fn download(
     name: &str,
 ) -> Result<ureq::http::Response<Body>, ureq::Error> {
     let emit = |e: DownloadEvent| {
-        let _ = &app_handle
-            .emit(&format!("download/{}", name), e.as_str())
-            .expect("Failed to emit download event");
+        if let Err(err) = app_handle.emit(&format!("download/{}", name), e.as_str()) {
+            log::warn!("Failed to emit download/{} event: {err}", name);
+        }
     };
 
     log::info!("Downloading '{}' from {}", name, url);
