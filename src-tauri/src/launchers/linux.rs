@@ -50,13 +50,25 @@ impl LinuxLauncher {
     // returns the path of the executable itself
     async fn update_or_install(app_handler: &tauri::AppHandle) -> Result<PathBuf, Box<dyn Error>> {
         let launcher_dir = Self::get_launcher_base_path(app_handler)?;
-
-        let launcher = Self::get_runner_release().await?;
-
+        let runner_path = launcher_dir.join("umu/umu-run");
         let version_file_path = launcher_dir.join("version");
 
+        // The update check needs the network (and GitHub's rate limit allowing it). If it
+        // fails but umu is already installed, launch with the installed copy.
+        let launcher = match Self::get_runner_release().await {
+            Ok(launcher) => launcher,
+            Err(e) if runner_path.exists() && version_file_path.exists() => {
+                log::warn!(
+                    "Couldn't check for umu-launcher updates, using the installed copy: {}",
+                    e
+                );
+                return Ok(runner_path);
+            }
+            Err(e) => return Err(e),
+        };
+
         if version_file_path.exists() {
-            let mut version_file = File::open(launcher_dir.join("version"))?;
+            let mut version_file = File::open(&version_file_path)?;
 
             let mut current_version = String::new();
 
@@ -74,7 +86,7 @@ impl LinuxLauncher {
                     current_version,
                     launcher.release_date
                 );
-                return Ok(launcher_dir.join("umu/umu-run"));
+                return Ok(runner_path);
             }
         }
 
@@ -91,10 +103,10 @@ impl LinuxLauncher {
 
         tar.unpack(&launcher_dir)?;
 
-        let mut version_file = File::create(launcher_dir.join("version"))?; // write the release date to a version file
+        let mut version_file = File::create(&version_file_path)?; // write the release date to a version file
         version_file.write_all(launcher.release_date.as_bytes())?;
 
-        Ok(launcher_dir.join("umu/umu-run"))
+        Ok(runner_path)
     }
 
     async fn get_runner_release() -> Result<LauncherRelease, Box<dyn Error>> {
