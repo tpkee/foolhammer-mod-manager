@@ -1,8 +1,8 @@
-use lazy_static::lazy_static;
+use std::sync::LazyLock;
 use steamlocate::SteamDir;
 
-lazy_static! {
-    pub static ref STEAMDIR_INSTANCE: Option<SteamDir> = match SteamDir::locate() {
+pub static STEAMDIR_INSTANCE: LazyLock<Option<SteamDir>> =
+    LazyLock::new(|| match SteamDir::locate() {
         Ok(steam_dir) => {
             log::info!(
                 "Auto-detected Steam directory: {}",
@@ -14,5 +14,4 @@ lazy_static! {
             log::error!("Failed to locate Steam directory: {:?}", e);
             None
         }
-    };
-}
+    });
