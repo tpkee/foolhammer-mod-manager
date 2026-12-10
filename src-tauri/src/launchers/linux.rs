@@ -1,17 +1,18 @@
-use serde::{Deserialize, Serialize};
+use std::error::Error;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::{error::Error, io::Read};
 use tauri::Manager;
+
+/// Upper bound for the downloaded umu-launcher archive (it's a few MB).
+const MAX_ARCHIVE_SIZE: u64 = 200 * 1024 * 1024;
 
 use crate::utils;
 use crate::utils::steam::SteamConfig;
 use crate::{defaults::games::DefaultGameInfo, supported_games::SupportedGames};
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-
+#[derive(Debug, Clone)]
 struct LauncherRelease {
     release_date: String,
     url: String,
@@ -44,7 +45,7 @@ impl LinuxLauncher {
 
     fn get_launcher_base_path(app_handler: &tauri::AppHandle) -> Result<PathBuf, Box<dyn Error>> {
         let app_data = app_handler.path().app_data_dir()?;
-        Ok(app_data.join("umu-launcher/"))
+        Ok(app_data.join("umu-launcher"))
     }
 
     // returns the path of the executable itself
@@ -52,30 +53,35 @@ impl LinuxLauncher {
         let launcher_dir = Self::get_launcher_base_path(app_handler)?;
         let runner_path = launcher_dir.join("umu/umu-run");
         let version_file_path = launcher_dir.join("version");
+        let installed = runner_path.exists() && version_file_path.exists();
 
-        // The update check needs the network (and GitHub's rate limit allowing it). If it
-        // fails but umu is already installed, launch with the installed copy.
-        let launcher = match Self::get_runner_release().await {
-            Ok(launcher) => launcher,
-            Err(e) if runner_path.exists() && version_file_path.exists() => {
+        match Self::update(app_handler, &launcher_dir, &version_file_path).await {
+            Ok(()) => Ok(runner_path),
+            // The update needs the network (and GitHub's rate limit allowing it). If it
+            // fails but umu is already installed, launch with the installed copy.
+            Err(e) if installed => {
                 log::warn!(
-                    "Couldn't check for umu-launcher updates, using the installed copy: {}",
+                    "Couldn't update umu-launcher, using the installed copy: {}",
                     e
                 );
-                return Ok(runner_path);
+                Ok(runner_path)
             }
-            Err(e) => return Err(e),
-        };
+            Err(e) => Err(e),
+        }
+    }
 
-        if version_file_path.exists() {
-            let mut version_file = File::open(&version_file_path)?;
+    /// Install the latest umu-launcher release, unless the installed one is current.
+    async fn update(
+        app_handler: &tauri::AppHandle,
+        launcher_dir: &Path,
+        version_file_path: &Path,
+    ) -> Result<(), Box<dyn Error>> {
+        let launcher = Self::get_runner_release().await?;
 
-            let mut current_version = String::new();
-
-            version_file.read_to_string(&mut current_version)?;
-
+        if let Ok(current_version) = std::fs::read_to_string(version_file_path) {
             let current_version_date =
-                chrono::DateTime::parse_from_rfc3339(&current_version)?.with_timezone(&chrono::Utc);
+                chrono::DateTime::parse_from_rfc3339(current_version.trim())?
+                    .with_timezone(&chrono::Utc);
             let launcher_release_date =
                 chrono::DateTime::parse_from_rfc3339(&launcher.release_date)?
                     .with_timezone(&chrono::Utc);
@@ -83,10 +89,10 @@ impl LinuxLauncher {
             if launcher_release_date <= current_version_date {
                 log::info!(
                     "umu-launcher up to date (current={}, remote={})",
-                    current_version,
+                    current_version.trim(),
                     launcher.release_date
                 );
-                return Ok(runner_path);
+                return Ok(());
             }
         }
 
@@ -96,17 +102,39 @@ impl LinuxLauncher {
         );
 
         let mut res = utils::download(app_handler, &launcher.url, "linux-runner").await?;
+        let archive = res
+            .body_mut()
+            .with_config()
+            .limit(MAX_ARCHIVE_SIZE)
+            .read_to_vec()?;
 
-        let mut tar = tar::Archive::new(res.body_mut().as_reader());
+        // Unpack next to the install and swap it in only once it's complete, so a failed
+        // or partial extraction never leaves a broken umu behind, and files from the old
+        // release don't linger.
+        let staging_dir = launcher_dir.with_extension("new");
+        if staging_dir.exists() {
+            std::fs::remove_dir_all(&staging_dir)?;
+        }
+        std::fs::create_dir_all(&staging_dir)?;
 
-        log::info!("Extracting linux runner to {}", launcher_dir.display());
+        log::info!("Extracting linux runner to {}", staging_dir.display());
+        tar::Archive::new(archive.as_slice()).unpack(&staging_dir)?;
 
-        tar.unpack(&launcher_dir)?;
+        if !staging_dir.join("umu/umu-run").exists() {
+            std::fs::remove_dir_all(&staging_dir)?;
+            return Err("The umu-launcher archive has no umu/umu-run".into());
+        }
 
-        let mut version_file = File::create(&version_file_path)?; // write the release date to a version file
-        version_file.write_all(launcher.release_date.as_bytes())?;
+        // write the release date to a version file
+        File::create(staging_dir.join("version"))?.write_all(launcher.release_date.as_bytes())?;
 
-        Ok(runner_path)
+        if launcher_dir.exists() {
+            std::fs::remove_dir_all(launcher_dir)?;
+        }
+        std::fs::rename(&staging_dir, launcher_dir)?;
+        log::info!("Installed umu-launcher to {}", launcher_dir.display());
+
+        Ok(())
     }
 
     async fn get_runner_release() -> Result<LauncherRelease, Box<dyn Error>> {
