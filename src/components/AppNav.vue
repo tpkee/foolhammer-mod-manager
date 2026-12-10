@@ -15,13 +15,22 @@
       </p>
       <DropdownMenuRoot>
         <DropdownMenuTrigger
-          class="w-full flex items-center gap-2.5 border border-line-2 rounded-[10px] bg-transparent text-left hover:bg-hover data-[state=open]:bg-hover"
+          class="group relative isolate overflow-hidden w-full flex items-center gap-2.5 border border-line-2 rounded-[10px] bg-transparent text-left hover:bg-hover data-[state=open]:bg-hover"
           :class="collapsed ? 'p-1 justify-center' : 'p-2'"
           :aria-label="collapsed ? $t('nav.gameLabel', { name: getGameName(gameStore.selectedGame) }) : undefined"
         >
+          <template v-if="gameImage && !collapsed">
+            <img
+              :src="gameImage"
+              alt=""
+              aria-hidden="true"
+              class="absolute inset-0 -z-10 size-full object-cover scale-150 blur-xl saturate-150 opacity-55 transition-opacity duration-300 group-hover:opacity-75 group-data-[state=open]:opacity-75"
+            >
+            <span aria-hidden="true" class="absolute inset-0 -z-10 bg-linear-to-r from-rail/30 via-rail/70 to-rail/90" />
+          </template>
           <game-chip :game-id="gameStore.selectedGame" class="size-9 shrink-0" />
           <template v-if="!collapsed">
-            <span class="flex-1 min-w-0">
+            <span class="flex-1 min-w-0 [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">
               <span class="block font-semibold truncate">{{ getGameName(gameStore.selectedGame) }}</span>
               <span class="block text-xs text-muted-2">{{ $t('nav.series') }}</span>
             </span>
@@ -132,6 +141,9 @@ const settingsStore = useSettingsStore()
 const route = useRoute()
 const { t } = useI18n()
 
+const gameImage = computed(() => gameStore.selectedGame
+  ? useGameImage(gameStore.selectedGame)
+  : null)
 const collapsed = useLocalStorage('nav-collapsed', false)
 
 const links = computed(() => [
