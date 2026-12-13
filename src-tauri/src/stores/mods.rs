@@ -3,7 +3,7 @@ use crate::{
         models,
         schema::{groups, mods, profile_groups, profile_mods},
     },
-    utils::ErrorCode,
+    utils::AppError,
 };
 use diesel::{prelude::*, upsert::excluded};
 use std::collections::{HashMap, HashSet};
@@ -95,7 +95,7 @@ pub fn link_groups(
     game_id: &str,
     profile_id: &str,
     group_ids: &[uuid::Uuid],
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let wanted: HashSet<String> = group_ids.iter().map(uuid::Uuid::to_string).collect();
     if wanted.is_empty() {
         return Ok(());
@@ -106,8 +106,9 @@ pub fn link_groups(
         .count()
         .get_result(conn)?;
     if usize::try_from(in_game).ok() != Some(wanted.len()) {
-        log::warn!("Refusing to link profile {profile_id} to a group outside game {game_id}");
-        return Err(ErrorCode::NotFound);
+        return Err(AppError::not_found(format!(
+            "Refusing to link profile {profile_id} to a group outside game {game_id}"
+        )));
     }
     let links: Vec<models::ProfileGroup> = group_ids
         .iter()

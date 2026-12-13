@@ -8,7 +8,7 @@ use crate::{
     mods::pack::ModPack,
     stores::import,
     supported_games::SupportedGames,
-    utils::ErrorCode,
+    utils::{AppError, ErrorCode},
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -379,14 +379,26 @@ fn taken_names_conflict_and_missing_rows_are_not_found() {
             game_id: GAME,
         },
     );
-    assert!(matches!(taken, Err(ErrorCode::Conflict)));
+    assert!(matches!(
+        taken,
+        Err(AppError {
+            code: ErrorCode::Conflict,
+            ..
+        })
+    ));
     assert!(matches!(
         profile_cmds::rename_profile(db(&app), P_ALT, "x".into()),
-        Err(ErrorCode::NotFound)
+        Err(AppError {
+            code: ErrorCode::NotFound,
+            ..
+        })
     ));
     assert!(matches!(
         group_cmds::delete_group(db(&app), G_MAPS),
-        Err(ErrorCode::NotFound)
+        Err(AppError {
+            code: ErrorCode::NotFound,
+            ..
+        })
     ));
 }
 
@@ -397,10 +409,16 @@ fn linking_a_group_outside_the_profiles_game_is_not_found() {
     let unknown = Uuid::from_u128(0xFF);
     assert!(matches!(
         group_cmds::add_group_profile(db(&app), unknown, P_MAIN),
-        Err(ErrorCode::NotFound)
+        Err(AppError {
+            code: ErrorCode::NotFound,
+            ..
+        })
     ));
     assert!(matches!(
         group_cmds::set_groups_profile(db(&app), P_MAIN, vec![G_UNITS, unknown]),
-        Err(ErrorCode::NotFound)
+        Err(AppError {
+            code: ErrorCode::NotFound,
+            ..
+        })
     ));
 }

@@ -8,7 +8,7 @@ use crate::{
     mods::sort::SortMods,
     stores::mods::{ModState, link_groups, mod_ids, upsert_profile_mods},
     supported_games::SupportedGames,
-    utils::ErrorCode,
+    utils::AppError,
 };
 use diesel::prelude::*;
 use std::collections::HashSet;
@@ -17,7 +17,7 @@ use std::collections::HashSet;
 pub fn create_profile(
     db: tauri::State<'_, Db>,
     payload: ProfileRequestDto,
-) -> Result<uuid::Uuid, ErrorCode> {
+) -> Result<uuid::Uuid, AppError> {
     let id = payload.id.unwrap_or_else(uuid::Uuid::new_v4);
     let pid = id.to_string();
     let gid = payload.game_id.to_string();
@@ -36,7 +36,7 @@ pub fn create_profile(
         if payload.default == Some(true) {
             set_default(conn, &pid)?;
         }
-        Ok::<_, ErrorCode>(())
+        Ok::<_, AppError>(())
     })?;
     Ok(id)
 }
@@ -46,7 +46,7 @@ pub fn rename_profile(
     db: tauri::State<'_, Db>,
     profile_id: uuid::Uuid,
     new_name: String,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let updated = diesel::update(profiles::table.find(profile_id.to_string()))
         .set(profiles::name.eq(new_name))
         .execute(&mut *db.conn())?;
@@ -59,7 +59,7 @@ pub fn rename_mod(
     game_id: SupportedGames,
     name: String,
     custom_name: Option<String>,
-) -> Result<Option<String>, ErrorCode> {
+) -> Result<Option<String>, AppError> {
     let custom_name = custom_name
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
@@ -74,7 +74,7 @@ pub fn rename_mod(
 }
 
 #[tauri::command(async)]
-pub fn delete_profile(db: tauri::State<'_, Db>, profile_id: uuid::Uuid) -> Result<(), ErrorCode> {
+pub fn delete_profile(db: tauri::State<'_, Db>, profile_id: uuid::Uuid) -> Result<(), AppError> {
     diesel::delete(profiles::table.find(profile_id.to_string())).execute(&mut *db.conn())?;
     Ok(())
 }
@@ -83,7 +83,7 @@ pub fn delete_profile(db: tauri::State<'_, Db>, profile_id: uuid::Uuid) -> Resul
 pub fn toggle_manual_mode(
     db: tauri::State<'_, Db>,
     profile_id: uuid::Uuid,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let pid = profile_id.to_string();
     db.conn().immediate_transaction(|conn| {
         let manual: bool = profiles::table
@@ -106,7 +106,7 @@ pub fn toggle_manual_mode(
         diesel::update(profiles::table.find(&pid))
             .set(profiles::manual_mode.eq(!manual))
             .execute(conn)?;
-        Ok::<_, ErrorCode>(())
+        Ok::<_, AppError>(())
     })
 }
 
@@ -115,7 +115,7 @@ pub fn set_profile_mods(
     db: tauri::State<'_, Db>,
     profile_id: uuid::Uuid,
     mods: Vec<ModRequestDto>,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let pid = profile_id.to_string();
     db.conn().immediate_transaction(|conn| {
         let gid: String = profiles::table
@@ -131,7 +131,7 @@ fn write_mods(
     game_id: &str,
     profile_id: &str,
     mods: Vec<ModRequestDto>,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let mut seen = HashSet::new();
     let mods: Vec<ModRequestDto> = mods
         .into_iter()
@@ -171,7 +171,7 @@ fn write_mods(
     Ok(())
 }
 
-pub(crate) fn set_default(conn: &mut SqliteConnection, profile_id: &str) -> Result<(), ErrorCode> {
+pub(crate) fn set_default(conn: &mut SqliteConnection, profile_id: &str) -> Result<(), AppError> {
     let gid: String = profiles::table
         .find(profile_id)
         .select(profiles::game_id)

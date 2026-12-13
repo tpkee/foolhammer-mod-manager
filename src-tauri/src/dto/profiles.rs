@@ -6,7 +6,7 @@ use crate::{
     dto::mods::{ModRequestDto, ModResponseDto, ProfileMod},
     mods::{pack::ModPack, sort::SortMods},
     supported_games::SupportedGames,
-    utils::ErrorCode,
+    utils::AppError,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -39,7 +39,7 @@ impl ProfileResponseDto {
         links: &[&str],
         members: &HashMap<&str, Vec<&ModName>>,
         packs: &[ModPack],
-    ) -> Result<Self, ErrorCode> {
+    ) -> Result<Self, AppError> {
         let groups = links
             .iter()
             .map(|id| db::parse_uuid(id))

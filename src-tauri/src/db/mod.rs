@@ -1,7 +1,7 @@
 pub mod models;
 pub mod schema;
 
-use crate::utils::{AppError, ErrorCode, path::generate_store_path};
+use crate::utils::{AppError, path::generate_store_path};
 use diesel::{
     connection::SimpleConnection,
     prelude::*,
@@ -19,27 +19,23 @@ const MIGRATIONS: EmbeddedMigrations = embed_migrations!();
 pub struct Db(Mutex<SqliteConnection>);
 
 impl Db {
-    pub fn open(path: &str) -> Result<Self, ErrorCode> {
+    pub fn open(path: &str) -> Result<Self, AppError> {
         let mut conn = SqliteConnection::establish(path).map_err(|e| {
-            log::error!("Could not open the database at {path}: {e}");
-            ErrorCode::InternalError
+            AppError::internal(format!("Could not open the database at {path}: {e}"))
         })?;
         conn.batch_execute(
             "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;",
         )?;
-        conn.run_pending_migrations(MIGRATIONS).map_err(|e| {
-            log::error!("Database migration failed: {e}");
-            ErrorCode::InternalError
-        })?;
+        conn.run_pending_migrations(MIGRATIONS)
+            .map_err(|e| AppError::internal(format!("Database migration failed: {e}")))?;
         Ok(Self(Mutex::new(conn)))
     }
 
-    pub fn open_for_app(app_handle: &tauri::AppHandle) -> Result<Self, ErrorCode> {
+    pub fn open_for_app(app_handle: &tauri::AppHandle) -> Result<Self, AppError> {
         let path = generate_store_path(app_handle, "foolhammer.db");
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| {
-                log::error!("Failed to create {}: {e}", dir.display());
-                ErrorCode::InternalError
+                AppError::internal(format!("Failed to create {}: {e}", dir.display()))
             })?;
         }
         Self::open(&path_text(&path)?)
@@ -50,58 +46,37 @@ impl Db {
     }
 }
 
-impl From<Error> for ErrorCode {
-    fn from(e: Error) -> Self {
-        match e {
-            Error::NotFound => ErrorCode::NotFound,
-            Error::DatabaseError(DatabaseErrorKind::UniqueViolation, info) => {
-                log::warn!("Database constraint violated: {}", info.message());
-                ErrorCode::Conflict
-            }
-            // A row refers to one that doesn't exist (a deleted group, an unknown game…).
-            Error::DatabaseError(DatabaseErrorKind::ForeignKeyViolation, info) => {
-                log::warn!("Database reference missing: {}", info.message());
-                ErrorCode::NotFound
-            }
-            e => {
-                log::error!("Database error: {e}");
-                ErrorCode::InternalError
-            }
-        }
-    }
-}
-
 impl From<Error> for AppError {
     fn from(e: Error) -> Self {
         match e {
             Error::NotFound => AppError::not_found("Not found"),
-            Error::DatabaseError(
-                DatabaseErrorKind::UniqueViolation | DatabaseErrorKind::ForeignKeyViolation,
-                info,
-            ) => AppError::conflict(info.message().to_string()),
+            Error::DatabaseError(DatabaseErrorKind::UniqueViolation, info) => {
+                AppError::conflict(info.message().to_string())
+            }
+            // A row refers to one that doesn't exist (a deleted group, an unknown game…).
+            Error::DatabaseError(DatabaseErrorKind::ForeignKeyViolation, info) => {
+                AppError::not_found(info.message().to_string())
+            }
             e => AppError::internal(format!("Database error: {e}")),
         }
     }
 }
 
-pub fn found(rows: usize) -> Result<(), ErrorCode> {
+pub fn found(rows: usize) -> Result<(), AppError> {
     if rows == 0 {
-        Err(ErrorCode::NotFound)
+        Err(AppError::not_found("Not found"))
     } else {
         Ok(())
     }
 }
 
-pub fn parse_uuid(text: &str) -> Result<uuid::Uuid, ErrorCode> {
-    uuid::Uuid::parse_str(text).map_err(|e| {
-        log::error!("Bad id '{text}' in the database: {e}");
-        ErrorCode::InternalError
-    })
+pub fn parse_uuid(text: &str) -> Result<uuid::Uuid, AppError> {
+    uuid::Uuid::parse_str(text)
+        .map_err(|e| AppError::internal(format!("Bad id '{text}' in the database: {e}")))
 }
 
-pub fn path_text(path: &Path) -> Result<String, ErrorCode> {
-    path.to_str().map(str::to_owned).ok_or_else(|| {
-        log::error!("Path is not valid UTF-8: {}", path.display());
-        ErrorCode::InternalError
-    })
+pub fn path_text(path: &Path) -> Result<String, AppError> {
+    path.to_str()
+        .map(str::to_owned)
+        .ok_or_else(|| AppError::internal(format!("Path is not valid UTF-8: {}", path.display())))
 }

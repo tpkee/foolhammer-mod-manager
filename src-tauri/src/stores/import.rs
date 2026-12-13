@@ -10,7 +10,7 @@ use crate::db::{
     models, path_text,
     schema::{games, group_mods, groups, mods, profile_groups, profiles},
 };
-use crate::{supported_games::SupportedGames, utils::ErrorCode};
+use crate::{supported_games::SupportedGames, utils::AppError};
 use diesel::prelude::*;
 use serde::Deserialize;
 use std::{
@@ -64,21 +64,22 @@ pub struct LegacyMod {
 /// Read the legacy file, `None` when there is none. A file that exists but can't be read or
 /// parsed is an error: detecting defaults instead would store the game and the file would
 /// never be imported.
-pub fn read_file(path: &Path) -> Result<Option<LegacyGame>, ErrorCode> {
+pub fn read_file(path: &Path) -> Result<Option<LegacyGame>, AppError> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => {
-            log::error!("Could not read {}: {e}", path.display());
-            return Err(ErrorCode::InternalError);
+            return Err(AppError::internal(format!(
+                "Could not read {}: {e}",
+                path.display()
+            )));
         }
     };
     serde_json::from_str(&text).map(Some).map_err(|e| {
-        log::error!(
+        AppError::internal(format!(
             "Could not import {} (the file is left as is; fix or remove it to continue): {e}",
             path.display()
-        );
-        ErrorCode::InternalError
+        ))
     })
 }
 
@@ -87,7 +88,7 @@ pub fn insert(
     conn: &mut SqliteConnection,
     game_id: SupportedGames,
     game: LegacyGame,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let gid = game_id.to_string();
     diesel::insert_into(games::table)
         .values(models::Game {

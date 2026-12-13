@@ -15,7 +15,7 @@ use crate::{
     mods::pack,
     resolve_existing_path,
     supported_games::SupportedGames,
-    utils::{ErrorCode, steam::SteamConfig},
+    utils::{AppError, steam::SteamConfig},
 };
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -42,11 +42,9 @@ pub struct GameResponseDto {
 }
 
 impl GameResponseDto {
-    pub fn new(rows: GameRows, steam_config: &SteamConfig) -> Result<Self, ErrorCode> {
-        let game_id = SupportedGames::try_from(rows.game.id.clone()).map_err(|e| {
-            log::error!("{e}");
-            ErrorCode::InternalError
-        })?;
+    pub fn new(rows: GameRows, steam_config: &SteamConfig) -> Result<Self, AppError> {
+        let game_id = SupportedGames::try_from(rows.game.id.clone())
+            .map_err(|e| AppError::internal(e.to_string()))?;
         let game_path = PathBuf::from(rows.game.game_path);
         let saves_path = rows.game.saves_path.map(PathBuf::from);
         let mods_path = PathBuf::from(rows.game.mods_path);
@@ -107,7 +105,7 @@ impl GameResponseDto {
                     members.get(g.id.as_str()).map_or(&[], Vec::as_slice),
                 ))
             })
-            .collect::<Result<Vec<_>, ErrorCode>>()?;
+            .collect::<Result<Vec<_>, AppError>>()?;
         let default_profile = match rows.profiles.iter().find(|p| p.is_default) {
             Some(p) => Some(db::parse_uuid(&p.id)?),
             None => profiles.first().map(|p| p.id),

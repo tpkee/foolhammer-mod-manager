@@ -6,7 +6,7 @@ use crate::{
     },
     dto::groups::GroupRequestDto,
     stores::mods::{link_groups, mod_ids, prune_unprovided},
-    utils::ErrorCode,
+    utils::AppError,
 };
 use diesel::prelude::*;
 
@@ -14,7 +14,7 @@ use diesel::prelude::*;
 pub fn create_group(
     db: tauri::State<'_, Db>,
     payload: GroupRequestDto,
-) -> Result<uuid::Uuid, ErrorCode> {
+) -> Result<uuid::Uuid, AppError> {
     let id = payload.id.unwrap_or_else(uuid::Uuid::new_v4);
     let gid = payload.game_id.to_string();
     db.conn().immediate_transaction(|conn| {
@@ -35,7 +35,7 @@ pub fn rename_group(
     db: tauri::State<'_, Db>,
     group_id: uuid::Uuid,
     new_name: String,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let updated = diesel::update(groups::table.find(group_id.to_string()))
         .set(groups::name.eq(new_name))
         .execute(&mut *db.conn())?;
@@ -43,7 +43,7 @@ pub fn rename_group(
 }
 
 #[tauri::command(async)]
-pub fn delete_group(db: tauri::State<'_, Db>, group_id: uuid::Uuid) -> Result<(), ErrorCode> {
+pub fn delete_group(db: tauri::State<'_, Db>, group_id: uuid::Uuid) -> Result<(), AppError> {
     db.conn().immediate_transaction(|conn| {
         let gid = game_of(conn, group_id)?;
         diesel::delete(groups::table.find(group_id.to_string())).execute(conn)?;
@@ -57,7 +57,7 @@ pub fn set_group_mods(
     db: tauri::State<'_, Db>,
     group_id: uuid::Uuid,
     mods: Vec<String>,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let id = group_id.to_string();
     db.conn().immediate_transaction(|conn| {
         let gid = game_of(conn, group_id)?;
@@ -79,7 +79,7 @@ pub fn add_group_profile(
     db: tauri::State<'_, Db>,
     group_id: uuid::Uuid,
     profile_id: uuid::Uuid,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let pid = profile_id.to_string();
     db.conn().immediate_transaction(|conn| {
         let gid: String = profiles::table
@@ -95,7 +95,7 @@ pub fn remove_group_profile(
     db: tauri::State<'_, Db>,
     group_id: uuid::Uuid,
     profile_id: uuid::Uuid,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     db.conn().immediate_transaction(|conn| {
         let gid = game_of(conn, group_id)?;
         diesel::delete(profile_groups::table.find((profile_id.to_string(), group_id.to_string())))
@@ -110,7 +110,7 @@ pub fn set_groups_profile(
     db: tauri::State<'_, Db>,
     profile_id: uuid::Uuid,
     groups: Vec<uuid::Uuid>,
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let pid = profile_id.to_string();
     db.conn().immediate_transaction(|conn| {
         let gid: String = profiles::table
@@ -125,7 +125,7 @@ pub fn set_groups_profile(
     })
 }
 
-fn game_of(conn: &mut SqliteConnection, group_id: uuid::Uuid) -> Result<String, ErrorCode> {
+fn game_of(conn: &mut SqliteConnection, group_id: uuid::Uuid) -> Result<String, AppError> {
     Ok(groups::table
         .find(group_id.to_string())
         .select(groups::game_id)
@@ -137,7 +137,7 @@ fn add_members(
     game_id: &str,
     group_id: &str,
     names: &[String],
-) -> Result<(), ErrorCode> {
+) -> Result<(), AppError> {
     let ids = mod_ids(conn, game_id, names)?;
     let rows: Vec<GroupMod> = names
         .iter()

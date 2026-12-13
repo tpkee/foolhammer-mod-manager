@@ -308,7 +308,7 @@ pub async fn get_game(
         let db = handle.state::<Db>();
         stores::games::ensure_game(&handle, &db, game_id)?;
         let rows = load_game(&mut db.conn(), game_id)?;
-        GameResponseDto::new(rows, &SteamConfig::from_app_handle(&handle)?).map_err(AppError::from)
+        GameResponseDto::new(rows, &SteamConfig::from_app_handle(&handle)?)
     })
     .await
     .map_err(|e| AppError::internal(format!("get_game task failed: {e}")))??;
@@ -418,7 +418,6 @@ pub fn set_default_profile(
 ) -> Result<(), AppError> {
     let conn = &mut *db.conn();
     conn.immediate_transaction(|conn| super::profiles::set_default(conn, &profile_id.to_string()))
-        .map_err(AppError::from)
 }
 
 pub(crate) fn load_game(

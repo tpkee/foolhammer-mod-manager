@@ -33,26 +33,6 @@ pub(crate) trait StoreDocument: Serialize + DeserializeOwned {
         Self::deserialize(entries)
             .map_err(|e| AppError::internal(format!("Failed to read store document: {e}")))
     }
-
-    /// Write back only the top-level entries that differ from `before`.
-    /// Returns whether anything changed.
-    fn write_changes(
-        &self,
-        store: &PluginStore,
-        before: &Map<String, Value>,
-    ) -> Result<bool, AppError> {
-        let mut changed = false;
-        let entries = self
-            .to_map()
-            .map_err(|e| AppError::internal(format!("Failed to serialize store document: {e}")))?;
-        for (key, value) in entries {
-            if before.get(&key) != Some(&value) {
-                store.set(key, value);
-                changed = true;
-            }
-        }
-        Ok(changed)
-    }
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@ use crate::{
     resolve_existing_path,
     supported_games::SupportedGames,
     utils::{
-        ErrorCode,
+        AppError,
         path::{generate_store_path, retrieve_saves_absolute_path},
         steam::SteamConfig,
     },
@@ -27,7 +27,7 @@ struct Detected {
 fn detect_game(
     app_handle: &tauri::AppHandle,
     game_id: SupportedGames,
-) -> Result<Detected, ErrorCode> {
+) -> Result<Detected, AppError> {
     let gid = game_id.to_string();
     let Some(default_game) = DefaultGameInfo::find_by_id(game_id) else {
         return Ok(Detected {
@@ -40,7 +40,7 @@ fn detect_game(
             packs: None,
         });
     };
-    let steam_config = SteamConfig::from_app_handle(app_handle).map_err(|e| e.code)?;
+    let steam_config = SteamConfig::from_app_handle(app_handle)?;
 
     let game_path = default_game
         .get_game_path(&steam_config)
@@ -77,7 +77,7 @@ fn detect_game(
     })
 }
 
-fn insert_detected(conn: &mut SqliteConnection, detected: Detected) -> Result<(), ErrorCode> {
+fn insert_detected(conn: &mut SqliteConnection, detected: Detected) -> Result<(), AppError> {
     let gid = detected.game.id.clone();
     diesel::insert_into(schema::games::table)
         .values(detected.game)
@@ -114,8 +114,8 @@ pub fn ensure_game(
     app_handle: &tauri::AppHandle,
     db: &Db,
     game_id: SupportedGames,
-) -> Result<(), ErrorCode> {
-    let stored = |conn: &mut SqliteConnection| -> Result<bool, ErrorCode> {
+) -> Result<(), AppError> {
+    let stored = |conn: &mut SqliteConnection| -> Result<bool, AppError> {
         let count: i64 = schema::games::table
             .find(game_id.to_string())
             .count()
@@ -135,7 +135,7 @@ pub fn ensure_game(
 
     let imported = db
         .conn()
-        .immediate_transaction(|conn| -> Result<bool, ErrorCode> {
+        .immediate_transaction(|conn| -> Result<bool, AppError> {
             if stored(conn)? {
                 return Ok(false);
             }
