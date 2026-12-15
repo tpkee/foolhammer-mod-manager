@@ -4,9 +4,17 @@ use crate::{
         models::Profile,
         schema::{group_mods, mods, profile_groups, profile_mods, profiles},
     },
-    dto::{mods::ModRequestDto, profiles::ProfileRequestDto},
-    mods::sort::SortMods,
-    stores::mods::{ModState, link_groups, mod_ids, upsert_profile_mods},
+    dto::{
+        mods::ModRequestDto,
+        profiles::{ProfileRequestDto, ProfileResponseDto, ProfileSaveDto},
+    },
+    mods::installed::InstalledPacks,
+    stores::{
+        games::load_profile,
+        mods::{
+            ModState, link_groups, mod_ids, profile_game, prune_unprovided, upsert_profile_mods,
+        },
+    },
     supported_games::SupportedGames,
     utils::AppError,
 };
@@ -26,29 +34,106 @@ pub fn get_profile(
 #[tauri::command(async)]
 pub fn create_profile(
     db: tauri::State<'_, Db>,
+    installed: tauri::State<'_, InstalledPacks>,
     payload: ProfileRequestDto,
-) -> Result<uuid::Uuid, AppError> {
-    let id = payload.id.unwrap_or_else(uuid::Uuid::new_v4);
-    let pid = id.to_string();
+) -> Result<ProfileResponseDto, AppError> {
+    let pid = payload.id.unwrap_or_else(uuid::Uuid::new_v4).to_string();
     let gid = payload.game_id.to_string();
     db.conn().immediate_transaction(|conn| {
+        let source = payload.copy_from.map(|id| id.to_string());
+        // The source must be a profile of the same game: mod ids are per game.
+        let source_manual: Option<bool> = source
+            .as_ref()
+            .map(|source| {
+                profiles::table
+                    .find(source)
+                    .filter(profiles::game_id.eq(&gid))
+                    .select(profiles::manual_mode)
+                    .first(conn)
+            })
+            .transpose()?;
+        let manual_mode = payload.manual_mode.or(source_manual).unwrap_or(false);
         diesel::insert_into(profiles::table)
             .values(Profile {
                 id: pid.clone(),
                 game_id: gid.clone(),
                 name: payload.name,
-                manual_mode: payload.manual_mode.unwrap_or(false),
+                manual_mode,
                 is_default: false,
             })
             .execute(conn)?;
-        link_groups(conn, &gid, &pid, &payload.groups)?;
-        write_mods(conn, &gid, &pid, payload.mods)?;
+        match source {
+            Some(source) => copy_profile(conn, &source, &pid)?,
+            None => {
+                link_groups(conn, &gid, &pid, &payload.groups)?;
+                write_mods(conn, &gid, &pid, payload.mods)?;
+            }
+        }
         if payload.default == Some(true) {
             set_default(conn, &pid)?;
         }
-        Ok::<_, AppError>(())
-    })?;
-    Ok(id)
+        ProfileResponseDto::new(&load_profile(conn, &pid)?, &installed.get(&gid))
+    })
+}
+
+#[tauri::command(async)]
+pub fn save_profile(
+    db: tauri::State<'_, Db>,
+    installed: tauri::State<'_, InstalledPacks>,
+    profile_id: uuid::Uuid,
+    payload: ProfileSaveDto,
+) -> Result<ProfileResponseDto, AppError> {
+    let pid = profile_id.to_string();
+    db.conn().immediate_transaction(|conn| {
+        let gid = profile_game(conn, &pid)?;
+        if let Some(groups) = &payload.groups {
+            diesel::delete(profile_groups::table.filter(profile_groups::profile_id.eq(&pid)))
+                .execute(conn)?;
+            link_groups(conn, &gid, &pid, groups)?;
+            prune_unprovided(conn, &gid)?;
+        }
+        if let Some(manual) = payload.manual_mode {
+            diesel::update(profiles::table.find(&pid))
+                .set(profiles::manual_mode.eq(manual))
+                .execute(conn)?;
+        }
+        write_mods(conn, &gid, &pid, payload.mods)?;
+        ProfileResponseDto::new(&load_profile(conn, &pid)?, &installed.get(&gid))
+    })
+}
+
+fn copy_profile(conn: &mut SqliteConnection, from: &str, to: &str) -> Result<(), AppError> {
+    diesel::insert_into(profile_mods::table)
+        .values(
+            profile_mods::table
+                .filter(profile_mods::profile_id.eq(from))
+                .select((
+                    to.into_sql::<Text>(),
+                    profile_mods::mod_id,
+                    profile_mods::enabled,
+                    profile_mods::load_order,
+                    profile_mods::added_by_user,
+                )),
+        )
+        .into_columns((
+            profile_mods::profile_id,
+            profile_mods::mod_id,
+            profile_mods::enabled,
+            profile_mods::load_order,
+            profile_mods::added_by_user,
+        ))
+        .execute(conn)?;
+    // One row at a time in `seq` order, so the copy's links keep the source's order.
+    diesel::insert_into(profile_groups::table)
+        .values(
+            profile_groups::table
+                .filter(profile_groups::profile_id.eq(from))
+                .order(profile_groups::seq)
+                .select((to.into_sql::<Text>(), profile_groups::group_id)),
+        )
+        .into_columns((profile_groups::profile_id, profile_groups::group_id))
+        .execute(conn)?;
+    Ok(())
 }
 
 #[tauri::command(async)]
@@ -87,53 +172,6 @@ pub fn rename_mod(
 pub fn delete_profile(db: tauri::State<'_, Db>, profile_id: uuid::Uuid) -> Result<(), AppError> {
     diesel::delete(profiles::table.find(profile_id.to_string())).execute(&mut *db.conn())?;
     Ok(())
-}
-
-#[tauri::command(async)]
-pub fn toggle_manual_mode(
-    db: tauri::State<'_, Db>,
-    profile_id: uuid::Uuid,
-) -> Result<(), AppError> {
-    let pid = profile_id.to_string();
-    db.conn().immediate_transaction(|conn| {
-        let manual: bool = profiles::table
-            .find(&pid)
-            .select(profiles::manual_mode)
-            .first(conn)?;
-        if !manual {
-            let mut rows: Vec<(i32, String)> = profile_mods::table
-                .inner_join(mods::table)
-                .filter(profile_mods::profile_id.eq(&pid))
-                .select((profile_mods::mod_id, mods::name))
-                .load(conn)?;
-            rows.sort_mods(|(_, name)| name);
-            for (order, (mod_id, _)) in (1..).zip(rows) {
-                diesel::update(profile_mods::table.find((&pid, mod_id)))
-                    .set(profile_mods::load_order.eq(order))
-                    .execute(conn)?;
-            }
-        }
-        diesel::update(profiles::table.find(&pid))
-            .set(profiles::manual_mode.eq(!manual))
-            .execute(conn)?;
-        Ok::<_, AppError>(())
-    })
-}
-
-#[tauri::command(async)]
-pub fn set_profile_mods(
-    db: tauri::State<'_, Db>,
-    profile_id: uuid::Uuid,
-    mods: Vec<ModRequestDto>,
-) -> Result<(), AppError> {
-    let pid = profile_id.to_string();
-    db.conn().immediate_transaction(|conn| {
-        let gid: String = profiles::table
-            .find(&pid)
-            .select(profiles::game_id)
-            .first(conn)?;
-        write_mods(conn, &gid, &pid, mods)
-    })
 }
 
 fn write_mods(

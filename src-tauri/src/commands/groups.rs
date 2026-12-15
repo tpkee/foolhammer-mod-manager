@@ -2,10 +2,10 @@ use crate::{
     db::{
         Db, found,
         models::{Group, GroupMod},
-        schema::{group_mods, groups, profile_groups, profiles},
+        schema::{group_mods, groups, profile_groups},
     },
     dto::groups::GroupRequestDto,
-    stores::mods::{link_groups, mod_ids, prune_unprovided},
+    stores::mods::{link_groups, mod_ids, profile_game, prune_unprovided},
     utils::AppError,
 };
 use diesel::prelude::*;
@@ -25,7 +25,17 @@ pub fn create_group(
                 name: payload.name,
             })
             .execute(conn)?;
-        add_members(conn, &gid, &id.to_string(), &payload.mods)
+        add_members(conn, &gid, &id.to_string(), &payload.mods)?;
+        for profile_id in &payload.profiles {
+            let pid = profile_id.to_string();
+            if profile_game(conn, &pid)? != gid {
+                return Err(AppError::not_found(format!(
+                    "Profile {pid} doesn't belong to game {gid}"
+                )));
+            }
+            link_groups(conn, &gid, &pid, &[id])?;
+        }
+        Ok::<_, AppError>(())
     })?;
     Ok(id)
 }
@@ -82,10 +92,7 @@ pub fn add_group_profile(
 ) -> Result<(), AppError> {
     let pid = profile_id.to_string();
     db.conn().immediate_transaction(|conn| {
-        let gid: String = profiles::table
-            .find(&pid)
-            .select(profiles::game_id)
-            .first(conn)?;
+        let gid = profile_game(conn, &pid)?;
         link_groups(conn, &gid, &pid, &[group_id])
     })
 }
@@ -100,26 +107,6 @@ pub fn remove_group_profile(
         let gid = game_of(conn, group_id)?;
         diesel::delete(profile_groups::table.find((profile_id.to_string(), group_id.to_string())))
             .execute(conn)?;
-        prune_unprovided(conn, &gid)?;
-        Ok(())
-    })
-}
-
-#[tauri::command(async)]
-pub fn set_groups_profile(
-    db: tauri::State<'_, Db>,
-    profile_id: uuid::Uuid,
-    groups: Vec<uuid::Uuid>,
-) -> Result<(), AppError> {
-    let pid = profile_id.to_string();
-    db.conn().immediate_transaction(|conn| {
-        let gid: String = profiles::table
-            .find(&pid)
-            .select(profiles::game_id)
-            .first(conn)?;
-        diesel::delete(profile_groups::table.filter(profile_groups::profile_id.eq(&pid)))
-            .execute(conn)?;
-        link_groups(conn, &gid, &pid, &groups)?;
         prune_unprovided(conn, &gid)?;
         Ok(())
     })

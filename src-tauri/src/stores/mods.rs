@@ -1,7 +1,7 @@
 use crate::{
     db::{
         models,
-        schema::{groups, mods, profile_groups, profile_mods},
+        schema::{groups, mods, profile_groups, profile_mods, profiles},
     },
     utils::AppError,
 };
@@ -86,6 +86,14 @@ pub fn prune_unprovided(conn: &mut SqliteConnection, game_id: &str) -> QueryResu
     )
     .bind::<diesel::sql_types::Text, _>(game_id)
     .execute(conn)
+}
+
+/// The game a profile belongs to (`NotFound` when there is no such profile).
+pub fn profile_game(conn: &mut SqliteConnection, profile_id: &str) -> Result<String, AppError> {
+    Ok(profiles::table
+        .find(profile_id)
+        .select(profiles::game_id)
+        .first(conn)?)
 }
 
 /// Link a profile to groups, all of which must belong to the profile's game (`NotFound`

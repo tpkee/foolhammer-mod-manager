@@ -101,8 +101,8 @@ pub fn run() {
             commands::profiles::rename_profile,
             commands::profiles::rename_mod,
             commands::profiles::delete_profile,
-            commands::profiles::toggle_manual_mode,
-            commands::profiles::set_profile_mods,
+            commands::profiles::get_profile,
+            commands::profiles::save_profile,
             commands::settings::get_user_settings,
             commands::settings::set_default_game,
             commands::settings::set_invert_mod_names,
@@ -116,7 +116,6 @@ pub fn run() {
             commands::groups::set_group_mods,
             commands::groups::add_group_profile,
             commands::groups::remove_group_profile,
-            commands::groups::set_groups_profile,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

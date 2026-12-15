@@ -257,12 +257,7 @@ fn linking_shows_installed_group_mods_off_and_unlinking_prunes_them() {
     );
 
     // Saving the list stores `a`'s state as a provided row.
-    profile_cmds::set_profile_mods(
-        db(&app),
-        P_MAIN,
-        vec![request("a", true), request("own", true)],
-    )
-    .unwrap();
+    set_profile_mods(&app, P_MAIN, vec![request("a", true), request("own", true)]).unwrap();
     assert_eq!(
         shown(&app, P_MAIN, &["a", "own"])[0],
         ("a".into(), true, false, 1)
@@ -283,8 +278,8 @@ fn linking_shows_installed_group_mods_off_and_unlinking_prunes_them() {
 fn removing_members_or_the_group_prunes_only_what_it_provided() {
     let app = app();
     linked_game(&app);
-    profile_cmds::set_profile_mods(
-        db(&app),
+    set_profile_mods(
+        &app,
         P_MAIN,
         vec![request("a", true), request("b", true), request("own", true)],
     )
@@ -308,19 +303,15 @@ fn removing_members_or_the_group_prunes_only_what_it_provided() {
 fn set_profile_mods_keeps_existing_flags_and_derives_new_ones() {
     let app = app();
     linked_game(&app);
-    profile_cmds::set_profile_mods(
-        db(&app),
-        P_MAIN,
-        vec![request("a", true), request("new", true)],
-    )
-    .unwrap();
+    set_profile_mods(&app, P_MAIN, vec![request("a", true), request("new", true)]).unwrap();
     assert_eq!(
         shown(&app, P_MAIN, &["a", "new", "own"]),
         [("a".into(), true, false, 1), ("new".into(), true, true, 0)],
         "own was left out, new is the user's, a is the group's"
     );
 
-    group_cmds::set_groups_profile(db(&app), P_MAIN, vec![]).unwrap();
+    // The draft drops what the unlinked group provided before saving.
+    save(&app, P_MAIN, None, Some(vec![]), vec![request("new", true)]).unwrap();
     assert_eq!(names(&shown(&app, P_MAIN, &["a", "new"])), ["new"]);
 }
 
@@ -346,6 +337,7 @@ fn one_default_profile_per_game() {
     linked_game(&app);
     let alt = profile_cmds::create_profile(
         db(&app),
+        installed(&app),
         ProfileRequestDto {
             id: Some(P_ALT),
             game_id: GAME,
@@ -354,10 +346,11 @@ fn one_default_profile_per_game() {
             manual_mode: None,
             groups: vec![G_UNITS],
             mods: vec![request("x", true)],
+            copy_from: None,
         },
     )
     .unwrap();
-    assert_eq!(alt, P_ALT);
+    assert_eq!(alt.id, P_ALT);
 
     let defaults = |app: &tauri::App<MockRuntime>| -> Vec<String> {
         let rows = load_game(&mut db(app).conn(), GAME).unwrap();
@@ -377,21 +370,24 @@ fn one_default_profile_per_game() {
 }
 
 #[test]
-fn going_manual_stores_the_automatic_order() {
+fn manual_mode_keeps_the_saved_order_and_automatic_sorts_by_name() {
     let app = app();
     linked_game(&app);
-    profile_cmds::set_profile_mods(
-        db(&app),
-        P_MAIN,
+    let mods = || {
         vec![
             request("zeta", true),
             request("Alpha", true),
             request("mid", true),
-        ],
-    )
-    .unwrap();
+        ]
+    };
 
-    profile_cmds::toggle_manual_mode(db(&app), P_MAIN).unwrap();
+    save(&app, P_MAIN, Some(true), None, mods()).unwrap();
+    assert_eq!(
+        names(&shown(&app, P_MAIN, &["zeta", "Alpha", "mid"])),
+        ["zeta", "Alpha", "mid"]
+    );
+
+    save(&app, P_MAIN, Some(false), None, mods()).unwrap();
     assert_eq!(
         names(&shown(&app, P_MAIN, &["zeta", "Alpha", "mid"])),
         ["Alpha", "mid", "zeta"]
@@ -409,6 +405,7 @@ fn taken_names_conflict_and_missing_rows_are_not_found() {
             name: "units".into(),
             mods: vec![],
             game_id: GAME,
+            profiles: vec![],
         },
     );
     assert!(matches!(
@@ -446,11 +443,117 @@ fn linking_a_group_outside_the_profiles_game_is_not_found() {
             ..
         })
     ));
+    let before = shown(&app, P_MAIN, &["a", "own"]);
     assert!(matches!(
-        group_cmds::set_groups_profile(db(&app), P_MAIN, vec![G_UNITS, unknown]),
+        save(
+            &app,
+            P_MAIN,
+            Some(true),
+            Some(vec![G_UNITS, unknown]),
+            vec![request("own", false)]
+        ),
         Err(AppError {
             code: ErrorCode::NotFound,
             ..
         })
     ));
+    assert_eq!(
+        shown(&app, P_MAIN, &["a", "own"]),
+        before,
+        "a failed save changes nothing"
+    );
+}
+
+#[test]
+fn installed_packs_follow_the_last_scan_and_keep_names() {
+    let app = app();
+    linked_game(&app);
+    profile_cmds::rename_mod(db(&app), GAME, "a".into(), Some("Alpha".into())).unwrap();
+    install(&app, &["a", "own"]);
+    let packs = |app: &tauri::App<MockRuntime>| -> Vec<String> {
+        super::games::get_packs(installed(app), GAME)
+            .into_iter()
+            .map(|p| p.name)
+            .collect()
+    };
+    assert_eq!(packs(&app), ["a", "own"]);
+
+    install(&app, &["own"]);
+    assert_eq!(packs(&app), ["own"]);
+    assert_eq!(custom_name(&app, "a").as_deref(), Some("Alpha"));
+    assert_eq!(
+        shown(&app, P_MAIN, &["own"]),
+        [("own".into(), true, true, 0)],
+        "an uninstalled group mod without a row isn't shown"
+    );
+}
+
+#[test]
+fn summaries_count_what_each_profile_shows() {
+    let app = app();
+    linked_game(&app);
+    install(&app, &["a", "own"]);
+    let main = game(&app).profiles.remove(0);
+    assert_eq!(
+        main.mods.len(),
+        2,
+        "own, and a provided by units; b isn't installed"
+    );
+    assert_eq!(main.enabled_count, 1);
+
+    set_profile_mods(&app, P_MAIN, vec![request("a", true), request("own", true)]).unwrap();
+    install(&app, &["a"]);
+    let main = game(&app).profiles.remove(0);
+    assert_eq!(main.enabled_count, 1, "own is on but no longer installed");
+}
+
+#[test]
+fn creating_a_profile_can_copy_another() {
+    let app = app();
+    linked_game(&app);
+    set_profile_mods(
+        &app,
+        P_MAIN,
+        vec![request("a", true), request("own", false)],
+    )
+    .unwrap();
+    let copy = profile_cmds::create_profile(
+        db(&app),
+        installed(&app),
+        ProfileRequestDto {
+            id: Some(P_ALT),
+            game_id: GAME,
+            name: "Copy".into(),
+            default: None,
+            manual_mode: None,
+            groups: vec![],
+            mods: vec![],
+            copy_from: Some(P_MAIN),
+        },
+    )
+    .unwrap();
+    assert_eq!(copy.groups, [G_UNITS]);
+    assert_eq!(
+        shown(&app, P_ALT, &["a", "own"]),
+        shown(&app, P_MAIN, &["a", "own"])
+    );
+}
+
+#[test]
+fn a_new_group_links_the_given_profiles() {
+    let app = app();
+    linked_game(&app);
+    let group = group_cmds::create_group(
+        db(&app),
+        crate::dto::groups::GroupRequestDto {
+            id: Some(G_MAPS),
+            name: "maps".into(),
+            mods: vec!["map".into()],
+            game_id: GAME,
+            profiles: vec![P_MAIN],
+        },
+    )
+    .unwrap();
+    assert_eq!(group, G_MAPS);
+    assert_eq!(game(&app).profiles[0].groups, [G_UNITS, G_MAPS]);
 }

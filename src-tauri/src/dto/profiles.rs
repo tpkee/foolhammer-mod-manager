@@ -18,7 +18,18 @@ pub struct ProfileRequestDto {
     pub name: String,
     pub default: Option<bool>,
     pub manual_mode: Option<bool>,
+    #[serde(default)]
     pub groups: Vec<uuid::Uuid>,
+    #[serde(default)]
+    pub mods: Vec<ModRequestDto>,
+    pub copy_from: Option<uuid::Uuid>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileSaveDto {
+    pub manual_mode: Option<bool>,
+    pub groups: Option<Vec<uuid::Uuid>>,
     pub mods: Vec<ModRequestDto>,
 }
 
