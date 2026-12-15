@@ -1,9 +1,5 @@
 use crate::{
-    db::{
-        self, Db,
-        models::Game,
-        schema::games,
-    },
+    db::{self, Db, models::Game, schema::games},
     defaults::games::SUPPORTED_GAMES,
     dto::{
         games::{GameRequestDto, GameResponseDto},

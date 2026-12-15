@@ -62,15 +62,11 @@ impl ProfileSummaryDto {
         members: &HashMap<&str, Vec<&str>>,
         packs: &Packs,
     ) -> Result<Self, AppError> {
-        let mut shown: HashSet<&str> = own.iter().map(|(name, _)| *name).collect();
-        let provided = links
-            .iter()
-            .flat_map(|group| members.get(group).into_iter().flatten().copied())
-            .filter(|name| packs.contains(name) && shown.insert(name));
+        let own_names: HashSet<&str> = own.iter().map(|(name, _)| *name).collect();
         let names = own
             .iter()
             .map(|(name, _)| *name)
-            .chain(provided)
+            .chain(group_extras(links, members, |name| name, &own_names, packs))
             .map(str::to_owned)
             .collect();
         let enabled_count = own
@@ -105,19 +101,19 @@ impl ProfileResponseDto {
             members.entry(group_id.as_str()).or_default().push(pack);
         }
 
+        // Which linked groups provide each mod, own mods included.
         let mut providing: HashMap<&str, Vec<uuid::Uuid>> = HashMap::new();
-        let mut provided: Vec<&ModName> = Vec::new();
         for (link, group) in rows.links.iter().zip(&groups) {
-            for &pack in members.get(link.as_str()).into_iter().flatten() {
-                let by = providing.entry(pack.name.as_str()).or_default();
-                if by.is_empty() {
-                    provided.push(pack);
-                }
-                by.push(*group);
+            for pack in members.get(link.as_str()).into_iter().flatten() {
+                providing
+                    .entry(pack.name.as_str())
+                    .or_default()
+                    .push(*group);
             }
         }
 
         let own: HashSet<&str> = rows.mod_rows.iter().map(|r| r.pack.name.as_str()).collect();
+        let links: Vec<&str> = rows.links.iter().map(String::as_str).collect();
         let mut next_order = rows
             .mod_rows
             .iter()
@@ -134,10 +130,7 @@ impl ProfileResponseDto {
                 added_by_user: r.added_by_user,
             })
             .collect();
-        for pack in provided {
-            if own.contains(pack.name.as_str()) || !packs.contains(&pack.name) {
-                continue;
-            }
+        for pack in group_extras(&links, &members, |pack| pack.name.as_str(), &own, packs) {
             next_order = next_order.saturating_add(1);
             entries.push(ProfileMod {
                 pack,
@@ -178,4 +171,22 @@ impl ProfileResponseDto {
             groups,
         })
     }
+}
+
+fn group_extras<'a, T: Copy + 'a>(
+    links: &[&str],
+    members: &HashMap<&str, Vec<T>>,
+    name: impl Fn(T) -> &'a str,
+    own: &HashSet<&str>,
+    packs: &Packs,
+) -> Vec<T> {
+    let mut seen: HashSet<&str> = HashSet::new();
+    links
+        .iter()
+        .flat_map(|link| members.get(*link).into_iter().flatten().copied())
+        .filter(|&member| {
+            let n = name(member);
+            !own.contains(n) && packs.contains(n) && seen.insert(n)
+        })
+        .collect()
 }
