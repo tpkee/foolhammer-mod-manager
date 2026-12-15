@@ -302,12 +302,14 @@ pub fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_id: Sup
     let persisted = add_missing_custom_names(&mut app_handle.state::<Db>().conn(), &gid, resolved);
 
     match persisted {
-        // Names changed; ask the frontend to reload so they appear without the user
-        // having to refresh manually. A re-fetch finds nothing pending, so this
-        // settles after a single extra cycle.
         Ok(_) => {
-            if let Err(e) = app_handle.emit(crate::events::AppEvent::RefreshGame.into(), ()) {
-                log::warn!("Failed to emit refresh_game after enrichment: {:?}", e);
+            let change = crate::events::GameChanged {
+                game_id,
+                packs: true,
+                saves: false,
+            };
+            if let Err(e) = app_handle.emit(crate::events::AppEvent::GameChanged.into(), change) {
+                log::warn!("Failed to emit game_changed after enrichment: {:?}", e);
             }
         }
         Err(e) => log::warn!("Failed to persist fetched workshop names: {:?}", e),

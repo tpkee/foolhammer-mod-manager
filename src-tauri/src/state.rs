@@ -1,7 +1,14 @@
-use crate::{events::AppEvent, launchers::GameManager, utils::folder_watcher};
+use crate::{
+    db::Db,
+    events::{AppEvent, GameChanged},
+    launchers::GameManager,
+    stores,
+    supported_games::SupportedGames,
+    utils::folder_watcher,
+};
 use notify::Event;
-use std::{sync::mpsc, time::Duration};
-use tauri::{AppHandle, Emitter, async_runtime::Mutex};
+use std::{path::PathBuf, sync::mpsc, time::Duration};
+use tauri::{AppHandle, Emitter, Manager, async_runtime::Mutex};
 
 /// Folder events are batched until the watched folders have been quiet this long, so a
 /// burst (Steam updating a mod, the game writing a save) causes one refresh, not dozens.
@@ -21,6 +28,38 @@ pub struct State {
     /// Bumped on every launch and stop, so a stale status watcher knows to quit.
     pub run_id: u64,
     pub folder_watcher: folder_watcher::FolderWatcher,
+    pub watched_game: Option<WatchedGame>,
+}
+
+#[derive(Debug, Clone)]
+pub struct WatchedGame {
+    pub game_id: SupportedGames,
+    /// The saves folder as stored and, when it differs, resolved: some watchers (FSEvents)
+    /// report resolved paths, so a stored path through a symlink would never match.
+    saves_paths: Vec<PathBuf>,
+}
+
+impl WatchedGame {
+    pub fn new(game_id: SupportedGames, saves_path: Option<PathBuf>) -> Self {
+        let mut saves_paths = Vec::new();
+        if let Some(path) = saves_path {
+            if let Ok(resolved) = std::fs::canonicalize(&path)
+                && resolved != path
+            {
+                saves_paths.push(resolved);
+            }
+            saves_paths.push(path);
+        }
+        Self {
+            game_id,
+            saves_paths,
+        }
+    }
+
+    /// Whether a changed path is in the saves folder.
+    pub fn is_save(&self, path: &std::path::Path) -> bool {
+        self.saves_paths.iter().any(|saves| path.starts_with(saves))
+    }
 }
 
 pub type AppState<'a> = tauri::State<'a, Mutex<State>>;
@@ -48,6 +87,7 @@ impl State {
             game_runner: None,
             game_status: GameStatus::Idle,
             run_id: 0,
+            watched_game: None,
         }
     }
 }
@@ -77,35 +117,87 @@ fn watcher_sentry(event: Result<Event, notify::Error>, refresh: &mpsc::Sender<Ev
     }
 }
 
-/// Collect folder events and emit a single `refresh_game` once they stop coming in.
+/// Collect folder events and, once they stop coming in, store any pack changes and emit a
+/// single `game_changed`.
 fn spawn_refresh_debouncer(app_handle: AppHandle) -> mpsc::Sender<Event> {
     let (sender, receiver) = mpsc::channel::<Event>();
 
     std::thread::spawn(move || {
-        // Wait for the first event of a burst...
         while let Ok(first) = receiver.recv() {
-            let mut count = 1;
             log::info!(
                 "Folder event detected (kind={:?}, paths={:?})",
                 first.kind,
                 first.paths
             );
+            let mut paths = first.paths;
 
-            // ...then swallow the rest until the folders go quiet.
             loop {
                 match receiver.recv_timeout(REFRESH_DEBOUNCE) {
-                    Ok(_) => count += 1,
+                    Ok(event) => paths.extend(event.paths),
                     Err(mpsc::RecvTimeoutError::Timeout) => break,
                     Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
             }
 
-            log::info!("Refreshing the game after {} folder event(s)", count);
-            if let Err(e) = app_handle.emit(AppEvent::RefreshGame.into(), ()) {
-                log::error!("Failed to emit refresh_game: {:?}", e);
+            let Some(watched) = app_handle
+                .state::<Mutex<State>>()
+                .blocking_lock()
+                .watched_game
+                .clone()
+            else {
+                continue;
+            };
+            let change = GameChanged {
+                game_id: watched.game_id,
+                saves: paths.iter().any(|p| watched.is_save(p)),
+                packs: paths.iter().any(|p| !watched.is_save(p)),
+            };
+
+            log::info!(
+                "Folders changed after {} event(s): {:?}",
+                paths.len(),
+                change
+            );
+            if change.packs {
+                let db = app_handle.state::<Db>();
+                if let Err(e) = stores::games::refresh_packs(&app_handle, &db, watched.game_id) {
+                    log::error!("Failed to refresh packs: {:?}", e);
+                }
+            }
+            if let Err(e) = app_handle.emit(AppEvent::GameChanged.into(), change) {
+                log::error!("Failed to emit game_changed: {:?}", e);
             }
         }
     });
 
     sender
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn save_events_match_a_saves_path_through_a_symlink() {
+        let root = std::env::temp_dir().join(format!("fh-watched-{}", uuid::Uuid::new_v4()));
+        let real = root.join("real");
+        std::fs::create_dir_all(&real).unwrap();
+        let link = root.join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        let watched = WatchedGame::new(SupportedGames::Warhammer3, Some(link.clone()));
+        let resolved = std::fs::canonicalize(&real).unwrap();
+        assert!(watched.is_save(&resolved.join("a.save")));
+        assert!(watched.is_save(&link.join("a.save")));
+        assert!(!watched.is_save(&root.join("mods/a.pack")));
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_a_save_without_a_saves_path() {
+        let watched = WatchedGame::new(SupportedGames::Warhammer3, None);
+        assert!(!watched.is_save(std::path::Path::new("/anything")));
+    }
 }
