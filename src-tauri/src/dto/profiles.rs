@@ -1,10 +1,10 @@
 use crate::{
     db::{
         self,
-        models::{ModName, Profile, ProfileModRow},
+        models::{ModName, ProfileRows},
     },
     dto::mods::{ModRequestDto, ModResponseDto, ProfileMod},
-    mods::{pack::ModPack, sort::SortMods},
+    mods::{installed::Packs, sort::SortMods},
     supported_games::SupportedGames,
     utils::AppError,
 };
@@ -32,23 +32,72 @@ pub struct ProfileResponseDto {
     pub groups: Vec<uuid::Uuid>,
 }
 
-impl ProfileResponseDto {
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileSummaryDto {
+    pub id: uuid::Uuid,
+    pub name: String,
+    pub manual_mode: bool,
+    pub groups: Vec<uuid::Uuid>,
+    pub mods: Vec<String>,
+    pub enabled_count: usize,
+}
+
+impl ProfileSummaryDto {
     pub fn new(
-        profile: &Profile,
-        rows: &[&ProfileModRow],
+        profile: &db::models::Profile,
         links: &[&str],
-        members: &HashMap<&str, Vec<&ModName>>,
-        packs: &[ModPack],
+        own: &[(&str, bool)],
+        members: &HashMap<&str, Vec<&str>>,
+        packs: &Packs,
     ) -> Result<Self, AppError> {
-        let groups = links
+        let mut shown: HashSet<&str> = own.iter().map(|(name, _)| *name).collect();
+        let provided = links
+            .iter()
+            .flat_map(|group| members.get(group).into_iter().flatten().copied())
+            .filter(|name| packs.contains(name) && shown.insert(name));
+        let names = own
+            .iter()
+            .map(|(name, _)| *name)
+            .chain(provided)
+            .map(str::to_owned)
+            .collect();
+        let enabled_count = own
+            .iter()
+            .filter(|(name, enabled)| *enabled && packs.contains(name))
+            .count();
+        Ok(Self {
+            id: db::parse_uuid(&profile.id)?,
+            name: profile.name.clone(),
+            manual_mode: profile.manual_mode,
+            groups: links
+                .iter()
+                .map(|id| db::parse_uuid(id))
+                .collect::<Result<_, _>>()?,
+            mods: names,
+            enabled_count,
+        })
+    }
+}
+
+impl ProfileResponseDto {
+    pub fn new(rows: &ProfileRows, packs: &Packs) -> Result<Self, AppError> {
+        let profile = &rows.profile;
+        let groups = rows
+            .links
             .iter()
             .map(|id| db::parse_uuid(id))
             .collect::<Result<Vec<_>, _>>()?;
 
+        let mut members: HashMap<&str, Vec<&ModName>> = HashMap::new();
+        for (group_id, pack) in &rows.members {
+            members.entry(group_id.as_str()).or_default().push(pack);
+        }
+
         let mut providing: HashMap<&str, Vec<uuid::Uuid>> = HashMap::new();
         let mut provided: Vec<&ModName> = Vec::new();
-        for (link, group) in links.iter().zip(&groups) {
-            for &pack in members.get(link).into_iter().flatten() {
+        for (link, group) in rows.links.iter().zip(&groups) {
+            for &pack in members.get(link.as_str()).into_iter().flatten() {
                 let by = providing.entry(pack.name.as_str()).or_default();
                 if by.is_empty() {
                     provided.push(pack);
@@ -57,9 +106,15 @@ impl ProfileResponseDto {
             }
         }
 
-        let own: HashSet<&str> = rows.iter().map(|r| r.pack.name.as_str()).collect();
-        let mut next_order = rows.iter().map(|r| r.load_order).max().unwrap_or(0);
+        let own: HashSet<&str> = rows.mod_rows.iter().map(|r| r.pack.name.as_str()).collect();
+        let mut next_order = rows
+            .mod_rows
+            .iter()
+            .map(|r| r.load_order)
+            .max()
+            .unwrap_or(0);
         let mut entries: Vec<ProfileMod> = rows
+            .mod_rows
             .iter()
             .map(|r| ProfileMod {
                 pack: &r.pack,
@@ -69,7 +124,7 @@ impl ProfileResponseDto {
             })
             .collect();
         for pack in provided {
-            if own.contains(pack.name.as_str()) || !packs.iter().any(|p| p.name == pack.name) {
+            if own.contains(pack.name.as_str()) || !packs.contains(&pack.name) {
                 continue;
             }
             next_order = next_order.saturating_add(1);
@@ -99,7 +154,7 @@ impl ProfileResponseDto {
                         .get(m.pack.name.as_str())
                         .cloned()
                         .unwrap_or_default(),
-                    packs.iter().find(|p| p.name == m.pack.name),
+                    packs.get(&m.pack.name),
                 )
             })
             .collect();

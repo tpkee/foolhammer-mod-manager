@@ -63,6 +63,7 @@ pub fn run() {
                 .expect("Failed to build settings store");
 
             app.manage(Mutex::new(default_state));
+            app.manage(mods::installed::InstalledPacks::default());
             match db::Db::open_for_app(app_handle) {
                 Ok(db) => {
                     app.manage(db);
@@ -91,7 +92,10 @@ pub fn run() {
             commands::games::update_game,
             commands::games::get_supported_games,
             commands::games::get_installed_games,
+            commands::games::open_game,
             commands::games::get_game,
+            commands::games::get_packs,
+            commands::games::get_saves,
             commands::games::set_default_profile,
             commands::profiles::create_profile,
             commands::profiles::rename_profile,

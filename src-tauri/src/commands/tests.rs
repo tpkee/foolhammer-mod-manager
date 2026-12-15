@@ -1,17 +1,24 @@
 //! Command behaviour on an in-memory database with the real migration. Games are set up
 //! through the legacy import, which doubles as its test fixture.
 
-use super::{games::load_game, groups as group_cmds, profiles as profile_cmds};
+use super::{groups as group_cmds, profiles as profile_cmds};
 use crate::{
-    db::Db,
-    dto::{mods::ModRequestDto, profiles::ProfileRequestDto},
-    mods::pack::ModPack,
-    stores::import,
+    db::{Db, schema::mods},
+    dto::{
+        games::GameResponseDto,
+        mods::ModRequestDto,
+        profiles::{ProfileRequestDto, ProfileSaveDto},
+    },
+    mods::{installed::InstalledPacks, pack::ModPack},
+    stores::{
+        games::{load_game, load_profile},
+        import,
+    },
     supported_games::SupportedGames,
     utils::{AppError, ErrorCode},
 };
+use diesel::prelude::*;
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use tauri::{Manager, test::MockRuntime};
 use uuid::Uuid;
 
@@ -24,11 +31,16 @@ const G_MAPS: Uuid = Uuid::from_u128(0xA2);
 fn app() -> tauri::App<MockRuntime> {
     let app = tauri::test::mock_app();
     app.manage(Db::open(":memory:").unwrap());
+    app.manage(InstalledPacks::default());
     app
 }
 
 fn db(app: &tauri::App<MockRuntime>) -> tauri::State<'_, Db> {
     app.state::<Db>()
+}
+
+fn installed(app: &tauri::App<MockRuntime>) -> tauri::State<'_, InstalledPacks> {
+    app.state::<InstalledPacks>()
 }
 
 fn legacy(profiles: Value, groups: Value) -> Value {
@@ -91,6 +103,12 @@ fn pack(name: &str) -> ModPack {
     }
 }
 
+/// Mark exactly these packs as installed, as a folder scan would.
+fn install(app: &tauri::App<MockRuntime>, names: &[&str]) {
+    let packs: Vec<ModPack> = names.iter().map(|n| pack(n)).collect();
+    installed(app).set(&GAME.to_string(), packs);
+}
+
 /// What the profile shows: `(name, enabled, added_by_user, providing groups)`, with every
 /// pack in `installed` on disk.
 fn shown(
@@ -98,39 +116,57 @@ fn shown(
     id: Uuid,
     installed: &[&str],
 ) -> Vec<(String, bool, bool, usize)> {
-    let rows = load_game(&mut db(app).conn(), GAME).unwrap();
-    let id = id.to_string();
-    let packs: Vec<ModPack> = installed.iter().map(|n| pack(n)).collect();
-    let members = rows.members.iter().fold(HashMap::new(), |mut acc, (g, p)| {
-        acc.entry(g.as_str()).or_insert_with(Vec::new).push(p);
-        acc
-    });
-    let own: Vec<_> = rows
-        .mod_rows
-        .iter()
-        .filter(|r| r.profile_id == id)
-        .collect();
-    let links: Vec<&str> = rows
-        .links
-        .iter()
-        .filter(|(p, _)| *p == id)
-        .map(|(_, g)| g.as_str())
-        .collect();
-    let dto = crate::dto::profiles::ProfileResponseDto::new(
-        rows.profiles.iter().find(|p| p.id == id).unwrap(),
-        &own,
-        &links,
-        &members,
-        &packs,
-    )
-    .unwrap();
-    dto.mods
+    install(app, installed);
+    profile_cmds::get_profile(db(app), self::installed(app), id)
+        .unwrap()
+        .mods
         .into_iter()
         .map(|m| {
             let groups = m.groups.map_or(0, |g| g.len());
             (m.name, m.enabled, m.added_by_user, groups)
         })
         .collect()
+}
+
+fn game(app: &tauri::App<MockRuntime>) -> GameResponseDto {
+    let packs = installed(app).get(&GAME.to_string());
+    GameResponseDto::new(load_game(&mut db(app).conn(), GAME).unwrap(), None, &packs).unwrap()
+}
+
+fn custom_name(app: &tauri::App<MockRuntime>, name: &str) -> Option<String> {
+    mods::table
+        .filter(mods::name.eq(name))
+        .select(mods::custom_name)
+        .first(&mut *db(app).conn())
+        .unwrap()
+}
+
+fn save(
+    app: &tauri::App<MockRuntime>,
+    id: Uuid,
+    manual_mode: Option<bool>,
+    groups: Option<Vec<Uuid>>,
+    mods: Vec<ModRequestDto>,
+) -> Result<(), AppError> {
+    profile_cmds::save_profile(
+        db(app),
+        installed(app),
+        id,
+        ProfileSaveDto {
+            manual_mode,
+            groups,
+            mods,
+        },
+    )
+    .map(|_| ())
+}
+
+fn set_profile_mods(
+    app: &tauri::App<MockRuntime>,
+    id: Uuid,
+    mods: Vec<ModRequestDto>,
+) -> Result<(), AppError> {
+    save(app, id, None, None, mods)
 }
 
 fn names(shown: &[(String, bool, bool, usize)]) -> Vec<&str> {
@@ -179,7 +215,7 @@ fn import_repairs_what_the_schema_forbids() {
     assert_eq!(rows.links.len(), 1, "repeated and unknown links dropped");
     assert_eq!(rows.members.len(), 1, "repeated member dropped");
     assert!(rows.profiles[0].is_default);
-    assert_eq!(rows.custom_names["gone"], "Uninstalled");
+    assert_eq!(custom_name(&app, "gone").as_deref(), Some("Uninstalled"));
 
     let main = shown(&app, P_MAIN, &["a", "own"]);
     assert_eq!(
@@ -295,17 +331,13 @@ fn custom_names_are_shared_by_profiles_and_groups() {
     profile_cmds::rename_mod(db(&app), GAME, "a".into(), Some("  Alpha ".into())).unwrap();
     profile_cmds::rename_mod(db(&app), GAME, "own".into(), Some("Mine".into())).unwrap();
 
-    let rows = load_game(&mut db(&app).conn(), GAME).unwrap();
+    let rows = load_profile(&mut db(&app).conn(), &P_MAIN.to_string()).unwrap();
     let member = rows.members.iter().find(|(_, p)| p.name == "a").unwrap();
     assert_eq!(member.1.custom_name.as_deref(), Some("Alpha"));
     assert_eq!(rows.mod_rows[0].pack.custom_name.as_deref(), Some("Mine"));
 
     profile_cmds::rename_mod(db(&app), GAME, "a".into(), Some(" ".into())).unwrap();
-    let rows = load_game(&mut db(&app).conn(), GAME).unwrap();
-    assert!(
-        !rows.custom_names.contains_key("a"),
-        "a blank name clears it"
-    );
+    assert_eq!(custom_name(&app, "a"), None, "a blank name clears it");
 }
 
 #[test]

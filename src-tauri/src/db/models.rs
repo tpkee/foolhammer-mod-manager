@@ -67,7 +67,6 @@ pub struct ModName {
 #[derive(Queryable, Selectable, Debug, Clone)]
 #[diesel(table_name = profile_mods, check_for_backend(diesel::sqlite::Sqlite))]
 pub struct ProfileModRow {
-    pub profile_id: String,
     #[diesel(embed)]
     pub pack: ModName,
     pub enabled: bool,
@@ -75,16 +74,20 @@ pub struct ProfileModRow {
     pub added_by_user: bool,
 }
 
-/// Everything the game screen shows, as read (see `commands::games::load_game`).
+pub struct ProfileRows {
+    pub profile: Profile,
+    pub mod_rows: Vec<ProfileModRow>,
+    pub links: Vec<String>,
+    pub members: Vec<(String, ModName)>,
+}
+
 pub struct GameRows {
     pub game: Game,
     pub profiles: Vec<Profile>,
-    pub mod_rows: Vec<ProfileModRow>,
-    /// `(profile_id, group_id)`, in link order.
     pub links: Vec<(String, String)>,
     pub groups: Vec<Group>,
-    /// `(group_id, pack)`, in member order.
-    pub members: Vec<(String, ModName)>,
-    /// Pack name -> custom name, for every pack of the game that has one.
+    pub members: Vec<(String, String)>,
+    pub mod_rows: Vec<(String, String, bool)>,
+    /// Pack name -> custom name, for every mod of the game that has one, installed or not.
     pub custom_names: std::collections::HashMap<String, String>,
 }

@@ -10,8 +10,18 @@ use crate::{
     supported_games::SupportedGames,
     utils::AppError,
 };
-use diesel::prelude::*;
+use diesel::{prelude::*, sql_types::Text};
 use std::collections::HashSet;
+
+#[tauri::command(async)]
+pub fn get_profile(
+    db: tauri::State<'_, Db>,
+    installed: tauri::State<'_, InstalledPacks>,
+    profile_id: uuid::Uuid,
+) -> Result<ProfileResponseDto, AppError> {
+    let rows = load_profile(&mut db.conn(), &profile_id.to_string())?;
+    ProfileResponseDto::new(&rows, &installed.get(&rows.profile.game_id))
+}
 
 #[tauri::command(async)]
 pub fn create_profile(

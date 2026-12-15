@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -10,6 +10,23 @@ pub struct SaveResponseDto {
 }
 
 impl SaveResponseDto {
+    pub fn list(folder_path: &Path) -> Vec<Self> {
+        let entries = match std::fs::read_dir(folder_path) {
+            Ok(entries) => entries,
+            Err(e) => {
+                log::warn!(
+                    "Failed to read saves directory {}: {e}",
+                    folder_path.display()
+                );
+                return vec![];
+            }
+        };
+        entries
+            .filter_map(|entry| entry.ok())
+            .filter_map(|entry| Self::new(entry.path()))
+            .collect()
+    }
+
     pub fn new(path: PathBuf) -> Option<Self> {
         let meta = match std::fs::metadata(&path) {
             Ok(meta) => meta,
