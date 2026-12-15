@@ -5,7 +5,7 @@ The frontend project structure with its guidelines and conventions.
 ## Layout
 
 ```
-app/
+src/
   app.vue
   layouts/                # app shell wrapping the pages
   pages/                  # one file per route; composes components
@@ -97,7 +97,3 @@ public/                   # files served unchanged
 - Valid content: selections, unsaved edits and their undo history, UI progress that outlives a route.
 - A store may hold an edit buffer on top of a cached entity, never the entity itself.
 - Loading and error flags of backend reads stay on the query.
-
-### Translations
-
-A top-level key is either a component name in camelCase or a shared group: `dialogs`, `toasts`, `validation`.

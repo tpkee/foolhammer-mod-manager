@@ -4,8 +4,7 @@ Guidelines for the frontend of Foolhammer Mod Manager: a Nuxt app running inside
 
 ## Stack
 
-- Nuxt 4, client-only (`ssr: false`), source in `app/`
-- Vue 3 and TypeScript
+- Nuxt4 w/ TypeScript
 - TanStack Vue Query for backend data, Pinia for client state
 - Tauri v2 commands and events, with TypeScript types generated from the Rust DTOs
 - Tailwind CSS 4 and Reka UI for styling and primitives

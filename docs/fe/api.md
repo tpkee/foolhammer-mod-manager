@@ -1,7 +1,7 @@
 # Frontend API layer
 
 ```
-app/
+src/
   api/
     generated/            # generator output; never edited by hand, not auto-imported
     keys.ts               # query key factory
