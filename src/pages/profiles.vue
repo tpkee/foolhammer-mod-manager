@@ -184,9 +184,6 @@ const onlyOne = computed(() => gameStore.getProfiles.length < 2)
 /** The active profile shows its unsaved edits. */
 const rows = computed<ProfileRow[]>(() => gameStore.getProfiles.map((profile) => {
   const isCurrent = profile.id === gameStore.selectedProfile
-  const mods = isCurrent
-    ? draft.working.mods
-    : profile.mods
   const groupIds = isCurrent
     ? draft.working.groups
     : profile.groups
@@ -195,8 +192,12 @@ const rows = computed<ProfileRow[]>(() => gameStore.getProfiles.map((profile) =>
     name: profile.name,
     isCurrent,
     isDefault: profile.id === gameStore.currentGame?.defaultProfile,
-    enabled: mods.filter(m => m.enabled).length,
-    total: mods.length,
+    enabled: isCurrent
+      ? draft.working.mods.filter(m => m.enabled).length
+      : profile.enabledCount,
+    total: isCurrent
+      ? draft.working.mods.length
+      : profile.mods.length,
     isAuto: isCurrent
       ? draft.isAuto
       : !profile.manualMode,

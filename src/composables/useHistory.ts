@@ -4,6 +4,7 @@ interface EditHistoryControls<T> {
   redo: () => void
   commit: () => void
   cancel: () => void
+  rewrite: (fn: (snapshot: T) => T) => void
   canUndo: ComputedRef<boolean>
   canRedo: ComputedRef<boolean>
 }
@@ -67,6 +68,15 @@ export function useHistory<T extends object>(source: Ref<T>): EditHistoryControl
     index.value = 0
   }
 
+  /** Rewrites every snapshot, and the value shown, without adding an undo step. */
+  function rewrite(fn: (snapshot: T) => T) {
+    snapshots.value = snapshots.value.map(fn)
+    initialSnapshot = fn(initialSnapshot)
+    const current = snapshots.value[index.value]
+    if (current)
+      applySnapshot(current)
+  }
+
   function cancel() {
     applySnapshot(initialSnapshot)
     snapshots.value = [
@@ -101,6 +111,7 @@ export function useHistory<T extends object>(source: Ref<T>): EditHistoryControl
     redo,
     commit,
     cancel,
+    rewrite,
     canUndo,
     canRedo,
   }

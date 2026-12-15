@@ -220,7 +220,7 @@
     "modsOn": "{enabled} of {total} mods on"
   },
   "editBar": {
-    "unsaved": "{count} unsaved change | {count} unsaved changes",
+    "unsaved": "No unsaved changes | {count} unsaved change | {count} unsaved changes",
     "notApplied": "not applied until you save",
     "undoLabel": "Undo (Ctrl+Z)",
     "undoTitle": "Undo · Ctrl+Z",

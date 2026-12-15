@@ -77,7 +77,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { ProfileResponseDto } from '~/types/dto'
+import type { ProfileSummaryDto } from '~/types/dto'
 
 const { t } = useI18n()
 const gameStore = useGameStore()
@@ -98,18 +98,19 @@ function isDefault(profileId: string) {
   return gameStore.currentGame?.defaultProfile === profileId
 }
 
-function profileMeta(profile: ProfileResponseDto) {
+function profileMeta(profile: ProfileSummaryDto) {
   const isCurrent = profile.id === current.value?.id
-  const mods = isCurrent
-    ? draft.working.mods
-    : profile.mods
   const manual = isCurrent
     ? !draft.isAuto
     : profile.manualMode
-  const on = mods.filter(mod => mod.enabled).length
+  const on = isCurrent
+    ? draft.working.mods.filter(mod => mod.enabled).length
+    : profile.enabledCount
   return t('profileSwitcher.meta', {
     on,
-    total: mods.length,
+    total: isCurrent
+      ? draft.working.mods.length
+      : profile.mods.length,
     order: manual
       ? t('profiles.order.custom')
       : t('profiles.order.auto'),

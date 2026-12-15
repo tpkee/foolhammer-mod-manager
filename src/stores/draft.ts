@@ -23,7 +23,7 @@ export const useDraftStore = defineStore('draftStore', () => {
   const working = ref<ProfileDraft>(emptyDraft())
   const isSaving = ref(false)
 
-  const { undo, redo, commit, canUndo, canRedo } = useHistory(working)
+  const { undo, redo, commit, rewrite, canUndo, canRedo } = useHistory(working)
 
   // ---- Load order
 
@@ -86,16 +86,20 @@ export const useDraftStore = defineStore('draftStore', () => {
     return Math.max(count, 1)
   })
 
+  /** Edits are open (the edit bar shows) from the first edit until saved or discarded, even once undone. */
+  const isEditing = computed(() => isDirty.value || canUndo.value || canRedo.value)
+
   // ---- Sync with the selected profile
 
   watch(() => gameStore.getProfile, (profile) => {
     const next = fromProfile(profile)
 
-    // Same profile reloaded (after a rename, a folder change…): keep unsaved edits,
-    // refreshing what we know about each mod.
-    if (profile && profile.id === profileId.value && isDirty.value) {
-      working.value = rebase(baseline.value, working.value, next)
+    // Same profile reloaded (after a rename, a folder change…): keep unsaved edits, and
+    // every undo step, refreshing what we know about each mod.
+    if (profile && profile.id === profileId.value && isEditing.value) {
+      const old = baseline.value
       baseline.value = next
+      rewrite(snapshot => rebase(old, snapshot, next))
       return
     }
 
@@ -251,26 +255,29 @@ export const useDraftStore = defineStore('draftStore', () => {
   async function save(message = staticTranslation('toasts.saved')) {
     const gameId = gameStore.selectedGame
     const id = profileId.value
-    if (!gameId || !id || !isDirty.value)
+    if (!gameId || !id)
       return
+    // Every edit was undone: nothing to store, just close the edits
+    if (!isDirty.value) {
+      commit()
+      return
+    }
 
-    const base = baseline.value
     const draft = clone(working.value)
     isSaving.value = true
 
     try {
-      if ([...base.groups].sort().join() !== [...draft.groups].sort().join())
-        await useTauriInvoke('set_groups_profile', { gameId, profileId: id, groups: draft.groups })
-      if (base.manualMode !== draft.manualMode)
-        await useTauriInvoke('toggle_manual_mode', { gameId, profileId: id })
-      await useTauriInvoke('set_profile_mods', {
-        gameId,
+      await useTauriInvoke('save_profile', {
         profileId: id,
-        mods: draft.mods.map((mod, i) => ({
-          name: mod.name,
-          enabled: mod.enabled,
-          order: i + 1,
-        })),
+        payload: {
+          manualMode: draft.manualMode,
+          groups: draft.groups,
+          mods: draft.mods.map((mod, i) => ({
+            name: mod.name,
+            enabled: mod.enabled,
+            order: i + 1,
+          })),
+        },
       })
 
       // The reload resets the draft to what was saved
@@ -297,26 +304,23 @@ export const useDraftStore = defineStore('draftStore', () => {
 
   // ---- Helpers
 
-  /** A mod entry for an installed pack, reusing what other profiles know about it (custom name, dependencies). */
+  /** A mod entry for an installed pack; like the backend, packs that aren't installed are skipped. */
   function newMod(name: string, groupId?: string): Nullable<ModResponseDto> {
-    const known = gameStore.getProfiles.flatMap(p => p.mods).find(m => m.name === name)
     const pack = gameStore.getGameMods.find(p => p.name === name)
-    if (!known && !pack)
+    if (!pack)
       return null
     return {
-      ...(known ?? {
-        name,
-        customName: null,
-        path: pack?.path ?? null,
-        canEnable: true,
-        lastUpdated: pack?.lastUpdated ?? null,
-        fromSteamWorkshop: pack?.fromSteamWorkshop ?? false,
-        image: pack?.image ?? null,
-        dependencies: null,
-      }),
-      canEnable: known?.canEnable ?? !!pack,
+      name,
+      // The display falls back to the game's stored names
+      customName: null,
+      path: pack.path,
+      canEnable: true,
+      lastUpdated: pack.lastUpdated,
+      fromSteamWorkshop: pack.fromSteamWorkshop,
+      image: pack.image,
+      dependencies: pack.dependencies,
       // Mods a group brings in start off, as the backend does when linking
-      enabled: !groupId && (known?.canEnable ?? !!pack),
+      enabled: !groupId,
       groups: groupId
         ? [groupId]
         : null,
@@ -338,6 +342,7 @@ export const useDraftStore = defineStore('draftStore', () => {
     errors,
     issueCount,
     isDirty,
+    isEditing,
     changeCount,
     canUndo,
     canRedo,

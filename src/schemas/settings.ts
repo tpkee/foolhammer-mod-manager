@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const SettingsResponseSchema = z.object({
-  defaultGame: z.string().optional(),
+  defaultGame: z.string().nullish(),
   steamPath: z.string().nullable().optional(),
   steamLibraryPath: z.string().nullable().optional(),
   detectedSteamPath: z.string().nullable().optional(),

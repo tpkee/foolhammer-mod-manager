@@ -10,20 +10,7 @@ export function useModDisplay() {
 
   const showFileNames = computed(() => settingsStore.settings?.invertModNames ?? false)
 
-  const customNames = computed(() => {
-    const names = new Map<string, string>()
-    for (const pack of gameStore.getGameMods) {
-      if (pack.customName)
-        names.set(pack.name, pack.customName)
-    }
-    for (const profile of gameStore.getProfiles) {
-      for (const mod of profile.mods) {
-        if (mod.customName)
-          names.set(mod.name, mod.customName)
-      }
-    }
-    return names
-  })
+  const customNames = computed(() => new Map(Object.entries(gameStore.currentGame?.customNames ?? {})))
 
   function customName(name: string, mod?: Pick<ModResponseDto, 'customName'>) {
     return mod?.customName ?? customNames.value.get(name) ?? null

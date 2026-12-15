@@ -21,6 +21,7 @@
 
 <script setup lang="ts">
 import type { SettingsResponseDto } from '~/types/dto'
+import { GameChangedSchema } from '~/schemas'
 
 // Stores
 const settingsStore = useSettingsStore()
@@ -46,7 +47,10 @@ const showSetup = computed(() => userSettings.value?.setupCompleted === false)
 
 // Non reactive state
 const unlistenUserSettings = useTauriListener('update_user_settings', _e => refreshUserSettings())
-const unlistenRefreshGame = useTauriListener('refresh_game', _e => gameStore.fetchGame())
+const unlistenGameChanged = useTauriListener('game_changed', (event) => {
+  if (GameChangedSchema.parse(event.payload).gameId === gameStore.selectedGame)
+    gameStore.fetchGame().catch(() => {})
+})
 const unlistenGameStatus = runner.init()
 
 // Watchers
@@ -89,7 +93,7 @@ onBeforeUnmount(() => {
   const unlisten = (promise: Promise<() => void>) => promise.then(unlisten => unlisten())
 
   unlisten(unlistenUserSettings)
-  unlisten(unlistenRefreshGame)
+  unlisten(unlistenGameChanged)
   unlisten(unlistenGameStatus)
 })
 </script>

@@ -24,25 +24,16 @@ export function useProfileActions() {
     if (!gameId)
       return
 
-    const source = gameStore.getProfiles.find(p => p.id === options.copyFrom)
-    const createdId = await useTauriInvoke<string>('create_profile', {
+    const created = await useTauriInvoke<{ id: string }>('create_profile', {
       payload: {
         gameId,
         name: options.name,
         default: !!options.makeDefault,
-        manualMode: source?.manualMode ?? false,
-        groups: source?.groups ?? [],
-        mods: (source?.mods ?? [])
-          .toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))
-          .map((mod, i) => ({
-            name: mod.name,
-            enabled: mod.enabled,
-            order: i + 1,
-          })),
+        copyFrom: options.copyFrom ?? null,
       },
     })
 
-    gameStore.setProfile(createdId)
+    gameStore.setProfile(created.id)
     await gameStore.fetchGame()
     toast(t('profiles.toasts.created', { name: options.name }))
   }

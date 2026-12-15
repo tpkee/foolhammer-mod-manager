@@ -336,7 +336,7 @@ async function saveSteam() {
   }
 
   // The Steam folders decide where the game is detected
-  await gameStore.fetchGame().catch(() => {})
+  await gameStore.fetchGame({ open: true }).catch(() => {})
   return true
 }
 
@@ -382,11 +382,14 @@ async function createFirstProfile() {
   if (profileId) {
     if (name !== autoProfile.value?.name)
       await useTauriInvoke('rename_profile', { gameId, profileId, newName: name })
-    await useTauriInvoke('set_profile_mods', { gameId, profileId, mods })
+    await useTauriInvoke('save_profile', {
+      profileId,
+      payload: { mods },
+    })
     await useTauriInvoke('set_default_profile', { gameId, profileId })
   }
   else {
-    profileId = await useTauriInvoke<string>('create_profile', {
+    const created = await useTauriInvoke<{ id: string }>('create_profile', {
       payload: {
         gameId,
         name,
@@ -396,6 +399,7 @@ async function createFirstProfile() {
         mods,
       },
     })
+    profileId = created.id
   }
 
   gameStore.setProfile(profileId)
