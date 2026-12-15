@@ -1,15 +1,11 @@
-use std::path::{Path, PathBuf};
+use std::{collections::HashMap, path::PathBuf};
 
 use crate::{
-    dto::{
-        groups::GroupResponseDto, packs::PackResponseDto, profiles::ProfileResponseDto,
-        saves::SaveResponseDto,
-    },
-    mods::pack,
-    resolve_existing_path,
-    stores::games,
+    db::{self, models::GameRows},
+    dto::{groups::GroupResponseDto, profiles::ProfileSummaryDto},
+    mods::installed::Packs,
     supported_games::SupportedGames,
-    utils::steam::SteamConfig,
+    utils::AppError,
 };
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -23,10 +19,11 @@ pub struct GameRequestDto {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameResponseDto {
-    pub mods: Vec<PackResponseDto>, // populated at runtime
-    pub profiles: Vec<ProfileResponseDto>,
+    pub profiles: Vec<ProfileSummaryDto>,
     pub groups: Vec<GroupResponseDto>,
-    pub saves: Vec<SaveResponseDto>,
+    /// Pack name -> custom name, for every mod of the game that has one, so mods that
+    /// aren't installed keep their name too.
+    pub custom_names: HashMap<String, String>,
     pub default_profile: Option<uuid::Uuid>,
     pub game_id: SupportedGames,
     pub game_path: PathBuf,
@@ -36,88 +33,71 @@ pub struct GameResponseDto {
 }
 
 impl GameResponseDto {
-    pub fn from_store(store: games::GameStore, steam_config: &SteamConfig) -> Self {
-        let mods_path = resolve_existing_path!(&store.mods_path);
-        let workshop_path = steam_config.retrieve_steam_workshop_path(store.game_id);
+    pub fn new(
+        rows: GameRows,
+        workshop_path: Option<PathBuf>,
+        packs: &Packs,
+    ) -> Result<Self, AppError> {
+        let game_id = SupportedGames::try_from(rows.game.id.clone())
+            .map_err(|e| AppError::internal(format!("Bad game id in the database: {e}")))?;
 
-        if mods_path.is_none() {
-            log::warn!(
-                "Mods path not resolved for game {:?}: {}",
-                store.game_id,
-                store.mods_path.display()
-            );
+        let mut members: HashMap<&str, Vec<&str>> = HashMap::new();
+        for (group_id, name) in &rows.members {
+            members.entry(group_id.as_str()).or_default().push(name);
+        }
+        let mut links: HashMap<&str, Vec<&str>> = HashMap::new();
+        for (profile_id, group_id) in &rows.links {
+            links.entry(profile_id.as_str()).or_default().push(group_id);
+        }
+        let mut own: HashMap<&str, Vec<(&str, bool)>> = HashMap::new();
+        for (profile_id, name, enabled) in &rows.mod_rows {
+            own.entry(profile_id.as_str())
+                .or_default()
+                .push((name, *enabled));
         }
 
-        let mods = match &mods_path {
-            Some(path) => {
-                let mods = pack::ModPack::retrieve_mods(store.game_id, path, &workshop_path);
-                log::info!("Loaded {} mod(s) for game {:?}", mods.len(), store.game_id);
-                mods
-            }
-            None => vec![],
-        };
-
-        let custom_names = store.mod_custom_names.clone();
-        let profiles: Vec<ProfileResponseDto> = store
+        let profiles = rows
             .profiles
-            .into_iter()
-            .map(|profile| ProfileResponseDto::new(profile, &mods, &custom_names))
-            .collect();
-
-        let saves = match &store.saves_path {
-            Some(path) => Self::get_saves(path),
-            None => {
-                log::debug!("No saves_path configured for game {:?}", store.game_id);
-                vec![]
-            }
-        };
-
-        Self {
-            game_id: store.game_id,
-            game_path: store.game_path,
-            saves_path: store.saves_path,
-            mods_path: store.mods_path,
-            workshop_path,
-            saves,
-            mods: Self::mods_to_dto(&mods),
-            default_profile: store
-                .default_profile
-                .or(profiles.first().map(|profile| profile.id)),
-            profiles,
-            groups: store
-                .groups
-                .into_iter()
-                .map(GroupResponseDto::from)
-                .collect(),
-        }
-    }
-
-    fn get_saves(folder_path: &Path) -> Vec<SaveResponseDto> {
-        let Ok(paths) = std::fs::read_dir(folder_path) else {
-            log::warn!("Failed to read saves directory: {}", folder_path.display());
-            return vec![];
-        };
-
-        let saves: Vec<SaveResponseDto> = paths
-            .filter_map(|entry| entry.ok())
-            .filter_map(|entry| SaveResponseDto::new(entry.path()))
-            .collect();
-        log::debug!("Found {} save(s) in {}", saves.len(), folder_path.display());
-        saves
-    }
-
-    fn mods_to_dto(mods: &[pack::ModPack]) -> Vec<PackResponseDto> {
-        mods.iter()
-            .map(|pack| {
-                let pack = pack.clone();
-                PackResponseDto {
-                    name: pack.name,
-                    path: pack.path,
-                    image: pack.image,
-                    last_updated: pack.last_updated,
-                    from_steam_workshop: pack.from_steam_workshop,
-                }
+            .iter()
+            .map(|p| {
+                ProfileSummaryDto::new(
+                    p,
+                    links.get(p.id.as_str()).map_or(&[], Vec::as_slice),
+                    own.get(p.id.as_str()).map_or(&[], Vec::as_slice),
+                    &members,
+                    packs,
+                )
             })
-            .collect()
+            .collect::<Result<Vec<_>, _>>()?;
+        let groups = rows
+            .groups
+            .iter()
+            .map(|g| {
+                Ok(GroupResponseDto {
+                    id: db::parse_uuid(&g.id)?,
+                    name: g.name.clone(),
+                    mods: members.get(g.id.as_str()).map_or_else(Vec::new, |names| {
+                        names.iter().map(|name| (*name).to_owned()).collect()
+                    }),
+                })
+            })
+            .collect::<Result<Vec<_>, AppError>>()?;
+        // No stored default: the first profile stands in.
+        let default_profile = match rows.profiles.iter().find(|p| p.is_default) {
+            Some(p) => Some(db::parse_uuid(&p.id)?),
+            None => profiles.first().map(|p| p.id),
+        };
+
+        Ok(Self {
+            profiles,
+            groups,
+            custom_names: rows.custom_names,
+            default_profile,
+            game_id,
+            game_path: PathBuf::from(rows.game.game_path),
+            saves_path: rows.game.saves_path.map(PathBuf::from),
+            mods_path: PathBuf::from(rows.game.mods_path),
+            workshop_path,
+        })
     }
 }

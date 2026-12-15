@@ -166,6 +166,8 @@ async function saveSteam() {
         steamLibraryPath: steam.value.steamLibraryPath.trim() || null,
       },
     })
+    // The Steam folders decide where the game and its Workshop mods are found
+    await gameStore.fetchGame({ open: true }).catch(() => {})
     toast(t('settings.toasts.steamSaved'))
   }
   catch (error) {

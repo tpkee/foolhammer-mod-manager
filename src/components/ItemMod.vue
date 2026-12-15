@@ -160,6 +160,7 @@ const options = computed<AppOption[]>(() => {
     },
     {
       label: t('modItem.menu.remove'),
+      hide: !!mod.value.groups?.length,
       danger: true,
       callback: () => draft.removeMod(mod.value.name),
     },

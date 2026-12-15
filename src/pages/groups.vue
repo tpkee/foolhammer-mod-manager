@@ -377,7 +377,7 @@ const linkedProfiles = computed(() => {
     return []
   return gameStore.getProfiles.map((profile) => {
     const on = profile.groups.includes(group.id)
-    const adds = group.mods.filter(name => !profile.mods.some(m => m.name === name)).length
+    const adds = group.mods.filter(name => !profile.mods.includes(name)).length
     return {
       id: profile.id,
       name: profile.name,

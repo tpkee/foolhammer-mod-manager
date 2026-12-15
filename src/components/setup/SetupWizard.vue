@@ -173,7 +173,6 @@
 </template>
 
 <script lang="ts" setup>
-import type { ProfileResponseDto } from '~/types/dto'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 
 type StartWith = 'all' | 'empty'
@@ -337,7 +336,7 @@ async function saveSteam() {
   }
 
   // The Steam folders decide where the game is detected
-  await gameStore.fetchGame().catch(() => {})
+  await gameStore.fetchGame({ open: true }).catch(() => {})
   return true
 }
 
@@ -375,7 +374,6 @@ async function createFirstProfile() {
     ? gameStore.getGameMods.map(mod => ({
         name: mod.name,
         enabled: true,
-        groups: null,
         order: null,
       }))
     : []
@@ -384,11 +382,14 @@ async function createFirstProfile() {
   if (profileId) {
     if (name !== autoProfile.value?.name)
       await useTauriInvoke('rename_profile', { gameId, profileId, newName: name })
-    await useTauriInvoke('set_profile_mods', { gameId, profileId, mods })
+    await useTauriInvoke('save_profile', {
+      profileId,
+      payload: { mods },
+    })
     await useTauriInvoke('set_default_profile', { gameId, profileId })
   }
   else {
-    const created = await useTauriInvoke<ProfileResponseDto>('create_profile', {
+    const created = await useTauriInvoke<{ id: string }>('create_profile', {
       payload: {
         gameId,
         name,

@@ -31,11 +31,14 @@
 </template>
 
 <script lang="ts" setup>
+import { ProfileResponseSchema } from '~/schemas'
+
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
 const gameStore = useGameStore()
 const draft = useDraftStore()
+const { toast } = useToast()
 
 const picked = ref<string[]>([])
 
@@ -46,7 +49,7 @@ const options = computed(() => {
   return gameStore.getProfiles
     .filter(p => p.id !== current.value?.id)
     .map((p) => {
-      const added = p.mods.filter(m => !have.has(m.name)).length
+      const added = p.mods.filter(name => !have.has(name)).length
       return {
         id: p.id,
         name: p.name,
@@ -62,17 +65,27 @@ watch(open, (open) => {
     picked.value = []
 })
 
-function submit() {
-  const names: string[] = []
-  for (const profile of gameStore.getProfiles) {
-    if (!picked.value.includes(profile.id))
-      continue
-    for (const mod of profile.mods.toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
-      if (!names.includes(mod.name))
-        names.push(mod.name)
+/** Adds the picked profiles' mods, in their load order, to the draft. */
+async function submit() {
+  const ids = gameStore.getProfiles
+    .map(p => p.id)
+    .filter(id => picked.value.includes(id))
+  try {
+    const profiles = await Promise.all(ids.map(async profileId =>
+      ProfileResponseSchema.parse(await useTauriInvoke('get_profile', { profileId }))))
+    const names: string[] = []
+    for (const profile of profiles) {
+      for (const mod of profile.mods.toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+        if (!names.includes(mod.name))
+          names.push(mod.name)
+      }
     }
+    draft.addMods(names)
+    open.value = false
   }
-  draft.addMods(names)
-  open.value = false
+  catch (error) {
+    console.error('Failed to read the profiles to merge:', error)
+    toast(t('toasts.gameLoadError'))
+  }
 }
 </script>

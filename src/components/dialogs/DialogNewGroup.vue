@@ -72,8 +72,6 @@
 </template>
 
 <script lang="ts" setup>
-import type { GroupResponseDto } from '~/types/dto'
-
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
@@ -119,16 +117,16 @@ async function submit() {
   const groupName = name.value.trim()
   isLoading.value = true
   try {
-    const group = await useTauriInvoke<GroupResponseDto>('create_group', {
+    const groupId = await useTauriInvoke<string>('create_group', {
       payload: { gameId, name: groupName, mods: pickedMods.value },
     })
     for (const profileId of pickedProfiles.value)
-      await useTauriInvoke('add_group_profile', { gameId, groupId: group.id, profileId })
+      await useTauriInvoke('add_group_profile', { gameId, groupId, profileId })
     await gameStore.fetchGame()
     open.value = false
     await navigateTo({
       path: '/groups',
-      query: { group: group.id },
+      query: { group: groupId },
     })
     toast(t('dialogs.newGroup.success', { name: groupName }))
   }
