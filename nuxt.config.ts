@@ -45,7 +45,7 @@ export default defineNuxtConfig({
     },
   ],
   pinia: {
-    storesDirs: ['~/src/stores/**'],
+    storesDirs: ['~/stores/**'],
   },
   ssr: false,
   css: ['~/assets/css/main.css'],
