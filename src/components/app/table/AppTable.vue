@@ -52,9 +52,10 @@ import type {
   RowData,
   SortingState,
 } from '@tanstack/vue-table'
-import type { AppRow, AppTable, AppTableFeatures } from '~/utils/table'
+import type { ComputedRef } from 'vue'
+import type { AppColumnDef, AppRow, AppTable, AppTableFeatures } from '~/utils/table'
 import { functionalUpdate, useTable } from '@tanstack/vue-table'
-import { appTableFeatures } from '~/utils/table'
+import { appTableFeatures, appTableKey } from '~/utils/table'
 
 const props = defineProps<{
   data: T[]
@@ -80,7 +81,22 @@ const columnFilters = defineModel<ColumnFiltersState>('columnFilters', {
   default: () => [],
 })
 
-const { columns, registerColumn } = createColumnRegistry<T>()
+// `<app-table-column>` children register here, in template order: they're inserted by DOM
+// position, so columns toggled with `v-if` land in the right place
+const entries = shallowRef<{ def: ComputedRef<AppColumnDef<any>>, anchor: Node }[]>([])
+
+function registerColumn(def: ComputedRef<AppColumnDef<any>>, anchor: Node) {
+  const entry = { def, anchor }
+  const next = entries.value.findIndex(e => anchor.compareDocumentPosition(e.anchor) & Node.DOCUMENT_POSITION_FOLLOWING)
+  entries.value = next === -1
+    ? [...entries.value, entry]
+    : entries.value.toSpliced(next, 0, entry)
+  return () => {
+    entries.value = entries.value.filter(e => e !== entry)
+  }
+}
+
+const columns = computed(() => entries.value.map(entry => entry.def.value) as unknown as AppColumnDef<T>[])
 
 const columnVisibility = computed<ColumnVisibilityState>(() => Object.fromEntries(
   columns.value.map(column => [column.id, !column.meta?.hidden]),
@@ -113,7 +129,7 @@ const table = useTable({
 })
 
 // The context is shared by every row type, so it is typed loosely (TanStack generics are invariant).
-provideAppTable({
+provide(appTableKey, {
   table: table as unknown as AppTable<any>,
   registerColumn,
 })
