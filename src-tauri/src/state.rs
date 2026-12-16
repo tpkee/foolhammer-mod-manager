@@ -1,21 +1,29 @@
 use crate::{
-    db::Db,
-    events::{AppEvent, GameChanged},
-    launchers::GameManager,
-    stores,
-    supported_games::SupportedGames,
+    db::Db, events::GameChanged, launchers::GameManager, stores, supported_games::SupportedGames,
     utils::folder_watcher,
 };
 use notify::Event;
 use std::{path::PathBuf, sync::mpsc, time::Duration};
-use tauri::{AppHandle, Emitter, Manager, async_runtime::Mutex};
+use tauri::{AppHandle, Manager, async_runtime::Mutex};
+use tauri_specta::Event as _;
 
 /// Folder events are batched until the watched folders have been quiet this long, so a
 /// burst (Steam updating a mod, the game writing a save) causes one refresh, not dozens.
 const REFRESH_DEBOUNCE: Duration = Duration::from_millis(750);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    specta::Type,
+    tauri_specta::Event,
+)]
 #[serde(rename_all = "lowercase")]
+#[tauri_specta(event_name = "game_status")]
 pub enum GameStatus {
     Idle,
     Starting,
@@ -96,7 +104,7 @@ impl State {
     /// Store the new status and tell the frontend.
     pub fn set_game_status(&mut self, app_handle: &AppHandle, status: GameStatus) {
         self.game_status = status;
-        if let Err(e) = app_handle.emit(AppEvent::GameStatus.into(), status) {
+        if let Err(e) = status.emit(app_handle) {
             log::error!("Failed to emit game status: {:?}", e);
         }
     }
@@ -164,7 +172,7 @@ fn spawn_refresh_debouncer(app_handle: AppHandle) -> mpsc::Sender<Event> {
                     log::error!("Failed to refresh packs: {:?}", e);
                 }
             }
-            if let Err(e) = app_handle.emit(AppEvent::GameChanged.into(), change) {
+            if let Err(e) = change.emit(&app_handle) {
                 log::error!("Failed to emit game_changed: {:?}", e);
             }
         }

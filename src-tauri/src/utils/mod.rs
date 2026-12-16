@@ -7,7 +7,7 @@ pub mod path;
 pub mod steam;
 pub mod steam_client;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
 pub enum ErrorCode {
     NotFound = 404,
     InternalError = 500,
@@ -16,7 +16,7 @@ pub enum ErrorCode {
 
 /// The error commands return to the frontend: a code to branch on and a message that
 /// says what actually went wrong. Serialized as `{ "code": "NotFound", "message": "..." }`.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
 pub struct AppError {
     pub code: ErrorCode,
     pub message: String,

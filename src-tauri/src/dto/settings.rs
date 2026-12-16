@@ -5,7 +5,7 @@ use crate::{
     supported_games::SupportedGames, utils::steam::SteamConfig,
 };
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UserSettingsResponseDto {
     pub default_game: Option<SupportedGames>,
@@ -19,7 +19,7 @@ pub struct UserSettingsResponseDto {
     pub setup_step: u8,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateUserSettingsDto {
     pub steam_path: Option<PathBuf>,

@@ -1,6 +1,6 @@
 use crate::supported_games::SupportedGames;
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupResponseDto {
     pub id: uuid::Uuid,
@@ -8,7 +8,7 @@ pub struct GroupResponseDto {
     pub mods: Vec<String>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupRequestDto {
     pub id: Option<uuid::Uuid>,

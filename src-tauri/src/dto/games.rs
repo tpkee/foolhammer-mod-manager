@@ -8,7 +8,7 @@ use crate::{
     utils::AppError,
 };
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameRequestDto {
     pub saves_path: Option<PathBuf>,
@@ -16,7 +16,7 @@ pub struct GameRequestDto {
     pub game_path: PathBuf,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameResponseDto {
     pub profiles: Vec<ProfileSummaryDto>,

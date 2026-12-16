@@ -19,7 +19,7 @@ export default withNuxt(
        */
       html: true,
     },
-    ignores: ['**/src-tauri'],
+    ignores: ['**/src-tauri', 'src/api/generated/**'],
     stylistic: true,
   }),
   {
