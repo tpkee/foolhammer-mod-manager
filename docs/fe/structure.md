@@ -18,7 +18,7 @@ src/
     unwrap.ts             # command error result → thrown error
     <resource>.ts         # models, mappers, queries and mutations of one resource
   components/
-    ui/                   # design-system primitives, no domain knowledge
+    app/                  # design-system primitives, no domain knowledge
     layout/               # parts of the app shell
     <area>/               # components of one area of the UI
   composables/            # shared stateful logic
@@ -42,18 +42,18 @@ public/                   # files served unchanged
 4. Code used by one area lives in that area's folder. It moves to the shared level when a second area needs it.
 5. Imports follow the matrix below. `types/` may be used everywhere.
 
-| Row imports column → | `components` | `ui` | `composables` | `stores` | `api` | `generated` | `utils` |
+| Row imports column → | `components` | `app` | `composables` | `stores` | `api` | `generated` | `utils` |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `pages`, `layouts` | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ |
 | `components` | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ |
-| `ui` | · | ✓ | · | · | · | · | ✓ |
+| `app` | · | ✓ | · | · | · | · | ✓ |
 | `composables` | · | · | ✓ | ✓ | ✓ | · | ✓ |
 | `stores` | · | · | ✓ | ✓ | ✓ | · | ✓ |
 | `plugins` | · | · | · | ✓ | ✓ | · | ✓ |
 | `api` | · | · | · | · | ✓ | ✓ | ✓ |
 | `utils` | · | · | · | · | · | · | ✓ |
 
-`ui` is `components/ui/`; `components` is every other folder in `components/`. `generated` is `api/generated/`.
+`app` is `components/app/`; `components` is every other folder in `components/`. `generated` is `api/generated/`.
 
 ## Where does it go
 
@@ -67,7 +67,7 @@ public/                   # files served unchanged
 | A reaction to a backend event | `plugins/backend-events.ts` |
 | A query key | `api/keys.ts` |
 | A dialog | `components/<area>/Dialog<Name>.vue`, built on the modal primitive |
-| A button, input, modal or other primitive | `components/ui/App<Name>.vue` |
+| A button, input, modal or other primitive | `components/app/App<Name>.vue` |
 | A component shared by several areas | `components/<Name>.vue` |
 | Stateful logic reused within one area | `composables/<area>/use<Name>.ts` |
 | Stateful logic reused across areas | `composables/use<Name>.ts` |
@@ -82,8 +82,8 @@ public/                   # files served unchanged
 ### Components
 
 - Registered without a path prefix: file names are unique across all of `components/`.
-- `ui/` components are named `App<Name>` and take data through props as plain values.
-- Outside `ui/`, a role prefix where one applies: `Dialog*`, `Table*`, `Item*`.
+- `app/` components are named `App<Name>` and take data through props as plain values.
+- Outside `app/`, a role prefix where one applies: `Dialog*`, `Table*`, `Item*`.
 
 ### Composables
 
