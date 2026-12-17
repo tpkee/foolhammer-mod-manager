@@ -34,7 +34,7 @@
             type="button"
             class="size-[22px] rounded-full grid place-items-center text-muted-2 hover:bg-hover"
             :aria-label="$t('mods.unlinkGroup', { name: group.name })"
-            @click="draft.unlinkGroup(group.id)"
+            @click="unlink(group.id)"
           >
             <IconMiClose class="size-3" />
           </button>
@@ -51,7 +51,9 @@
         <span v-if="!linked.length" class="text-[13px] text-faint">{{ $t('mods.noLinkedGroups') }}</span>
         <button
           type="button"
-          class="px-3 py-1 border border-dashed border-line-dashed rounded-full text-[13px] text-fg-2 hover:bg-hover"
+          class="px-3 py-1 border border-dashed border-line-dashed rounded-full text-[13px] text-fg-2 hover:bg-hover disabled:opacity-50 disabled:hover:bg-transparent"
+          :disabled="allLinked"
+          :title="allLinked ? $t('dialogs.linkGroup.allLinked') : undefined"
           @click="linking = true"
         >
           {{ $t('mods.linkGroup') }}
@@ -98,6 +100,13 @@
 
     <dialog-add-mods v-model:open="addingMods" />
     <dialog-link-group v-model:open="linking" />
+    <dialog-unlink-group
+      v-model:open="unlinking.open"
+      :group-name="unlinking.group?.name ?? ''"
+      :profile-name="currentGame.profile?.name ?? ''"
+      :count="unlinking.count"
+      @confirm="confirmUnlink"
+    />
     <dialog-new-profile v-model:open="creating" />
   </div>
 </template>
@@ -141,19 +150,32 @@ const linkedShown = computed(() => showAllLinked.value || linked.value.length <=
   ? linked.value
   : linked.value.slice(0, 3))
 
-const filterCount = computed(() => {
-  const f = filters.value
-  return [
-    f.status !== 'all',
-    !!f.position.trim(),
-    !!f.query.trim(),
-    f.source !== 'all',
-    !!(f.dateFrom || f.dateTo),
-    f.groups.length > 0,
-  ]
-    .filter(Boolean)
-    .length
+const allLinked = computed(() => currentGame.groups.length > 0
+  && currentGame.groups.every(g => draft.working.groups.includes(g.id)))
+
+// Unlinking asks whether to keep the group's mods, when it would take any out
+const unlinking = reactive({
+  open: false,
+  group: null as Nullable<{ id: string, name: string }>,
+  count: 0,
 })
+
+function unlink(groupId: string) {
+  const count = draft.unlinkRemovals(groupId)
+  if (!count) {
+    draft.unlinkGroup(groupId)
+    return
+  }
+  unlinking.group = currentGame.groups.find(g => g.id === groupId) ?? null
+  unlinking.count = count
+  unlinking.open = true
+}
+
+function confirmUnlink(keepMods: boolean) {
+  if (unlinking.group)
+    draft.unlinkGroup(unlinking.group.id, keepMods)
+  unlinking.open = false
+}
 
 const orderHint = computed(() => {
   if (draft.isAuto)

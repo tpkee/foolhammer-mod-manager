@@ -236,11 +236,18 @@ export const useDraftStore = defineStore('draftStore', () => {
     })
   }
 
-  function unlinkGroup(groupId: string) {
+  /** Mods that unlinking `groupId` would take out of the profile. */
+  function unlinkRemovals(groupId: string) {
+    return working.value.mods.filter(mod => !mod.addedByUser && mod.groups?.length === 1 && mod.groups[0] === groupId).length
+  }
+
+  /**
+   * Like the backend: hand-added mods stay; a group's mod leaves with the last group
+   * providing it, unless `keepMods`, which makes it the profile's own.
+   */
+  function unlinkGroup(groupId: string, keepMods = false) {
     edit((draft) => {
       draft.groups = draft.groups.filter(g => g !== groupId)
-      // Like the backend: hand-added mods stay; a group's mod leaves with the last group
-      // providing it (the backend keeps its state for when the group is linked again)
       draft.mods = draft.mods.filter((mod) => {
         if (!mod.groups?.includes(groupId))
           return true
@@ -248,6 +255,8 @@ export const useDraftStore = defineStore('draftStore', () => {
         mod.groups = rest.length
           ? rest
           : null
+        if (keepMods && !rest.length)
+          mod.addedByUser = true
         return mod.addedByUser || rest.length > 0
       })
     })
@@ -349,6 +358,7 @@ export const useDraftStore = defineStore('draftStore', () => {
     removeMod,
     linkGroup,
     unlinkGroup,
+    unlinkRemovals,
     save,
     discard,
   }
