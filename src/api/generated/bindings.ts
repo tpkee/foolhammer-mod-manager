@@ -6,41 +6,41 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	startGame: (gameId: SupportedGames, profileId: string, saveName: string | null, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("start_game", { gameId, profileId, saveName }, options)),
-	stopGame: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("stop_game", undefined, options)),
-	getGameStatus: (options?: InvokeOptions) => typedError<GameStatus, AppError>(__TAURI_INVOKE("get_game_status", undefined, options)),
-	updateGame: (gameId: SupportedGames, payload: GameRequestDto, options?: InvokeOptions) => typedError<GameResponseDto, AppError>(__TAURI_INVOKE("update_game", { gameId, payload }, options)),
+	startGame: (gameId: SupportedGames, profileId: string, saveName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("start_game", { gameId, profileId, saveName }, options),
+	stopGame: (options?: InvokeOptions) => __TAURI_INVOKE<null>("stop_game", undefined, options),
+	getGameStatus: (options?: InvokeOptions) => __TAURI_INVOKE<GameStatus>("get_game_status", undefined, options),
+	updateGame: (gameId: SupportedGames, payload: GameRequestDto, options?: InvokeOptions) => __TAURI_INVOKE<GameResponseDto>("update_game", { gameId, payload }, options),
 	getSupportedGames: (options?: InvokeOptions) => __TAURI_INVOKE<SupportedGames[]>("get_supported_games", undefined, options),
-	getInstalledGames: (options?: InvokeOptions) => typedError<SupportedGames[], AppError>(__TAURI_INVOKE("get_installed_games", undefined, options)),
+	getInstalledGames: (options?: InvokeOptions) => __TAURI_INVOKE<SupportedGames[]>("get_installed_games", undefined, options),
 	/**
 	 * Opening a game stores it on first access, scans its mod folders, (re)starts its folder
 	 * watchers and looks up missing Workshop names in the background. Call it when the game is
 	 * selected; `get_game` reads it again afterwards.
 	 */
-	openGame: (gameId: SupportedGames, options?: InvokeOptions) => typedError<GameResponseDto, AppError>(__TAURI_INVOKE("open_game", { gameId }, options)),
-	getGame: (gameId: SupportedGames, options?: InvokeOptions) => typedError<GameResponseDto, AppError>(__TAURI_INVOKE("get_game", { gameId }, options)),
+	openGame: (gameId: SupportedGames, options?: InvokeOptions) => __TAURI_INVOKE<GameResponseDto>("open_game", { gameId }, options),
+	getGame: (gameId: SupportedGames, options?: InvokeOptions) => __TAURI_INVOKE<GameResponseDto>("get_game", { gameId }, options),
 	getPacks: (gameId: SupportedGames, options?: InvokeOptions) => __TAURI_INVOKE<PackResponseDto[]>("get_packs", { gameId }, options),
-	getSaves: (gameId: SupportedGames, options?: InvokeOptions) => typedError<SaveResponseDto[], AppError>(__TAURI_INVOKE("get_saves", { gameId }, options)),
-	setDefaultProfile: (profileId: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_default_profile", { profileId }, options)),
-	createProfile: (payload: ProfileRequestDto, options?: InvokeOptions) => typedError<ProfileResponseDto, AppError>(__TAURI_INVOKE("create_profile", { payload }, options)),
-	renameProfile: (profileId: string, newName: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_profile", { profileId, newName }, options)),
-	renameMod: (gameId: SupportedGames, name: string, customName: string | null, options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("rename_mod", { gameId, name, customName }, options)),
-	deleteProfile: (profileId: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_profile", { profileId }, options)),
-	getProfile: (profileId: string, options?: InvokeOptions) => typedError<ProfileResponseDto, AppError>(__TAURI_INVOKE("get_profile", { profileId }, options)),
-	saveProfile: (profileId: string, payload: ProfileSaveDto, options?: InvokeOptions) => typedError<ProfileResponseDto, AppError>(__TAURI_INVOKE("save_profile", { profileId, payload }, options)),
-	getUserSettings: (options?: InvokeOptions) => typedError<UserSettingsResponseDto, AppError>(__TAURI_INVOKE("get_user_settings", undefined, options)),
-	setDefaultGame: (gameId: SupportedGames, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_default_game", { gameId }, options)),
-	setInvertModNames: (invert: boolean, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_invert_mod_names", { invert }, options)),
-	setSetupStep: (step: number, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_setup_step", { step }, options)),
-	completeSetup: (options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("complete_setup", undefined, options)),
-	updateSettings: (payload: UpdateUserSettingsDto, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("update_settings", { payload }, options)),
-	getLogDirectory: (options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("get_log_directory", undefined, options)),
-	createGroup: (payload: GroupRequestDto, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("create_group", { payload }, options)),
-	renameGroup: (groupId: string, newName: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("rename_group", { groupId, newName }, options)),
-	deleteGroup: (groupId: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("delete_group", { groupId }, options)),
-	setGroupMods: (groupId: string, mods: string[], options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_group_mods", { groupId, mods }, options)),
-	addGroupProfile: (groupId: string, profileId: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("add_group_profile", { groupId, profileId }, options)),
-	removeGroupProfile: (groupId: string, profileId: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("remove_group_profile", { groupId, profileId }, options)),
+	getSaves: (gameId: SupportedGames, options?: InvokeOptions) => __TAURI_INVOKE<SaveResponseDto[]>("get_saves", { gameId }, options),
+	setDefaultProfile: (profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_default_profile", { profileId }, options),
+	createProfile: (payload: ProfileRequestDto, options?: InvokeOptions) => __TAURI_INVOKE<ProfileResponseDto>("create_profile", { payload }, options),
+	renameProfile: (profileId: string, newName: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_profile", { profileId, newName }, options),
+	renameMod: (gameId: SupportedGames, name: string, customName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("rename_mod", { gameId, name, customName }, options),
+	deleteProfile: (profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_profile", { profileId }, options),
+	getProfile: (profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<ProfileResponseDto>("get_profile", { profileId }, options),
+	saveProfile: (profileId: string, payload: ProfileSaveDto, options?: InvokeOptions) => __TAURI_INVOKE<ProfileResponseDto>("save_profile", { profileId, payload }, options),
+	getUserSettings: (options?: InvokeOptions) => __TAURI_INVOKE<UserSettingsResponseDto>("get_user_settings", undefined, options),
+	setDefaultGame: (gameId: SupportedGames, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_default_game", { gameId }, options),
+	setInvertModNames: (invert: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_invert_mod_names", { invert }, options),
+	setSetupStep: (step: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_setup_step", { step }, options),
+	completeSetup: (options?: InvokeOptions) => __TAURI_INVOKE<null>("complete_setup", undefined, options),
+	updateSettings: (payload: UpdateUserSettingsDto, options?: InvokeOptions) => __TAURI_INVOKE<null>("update_settings", { payload }, options),
+	getLogDirectory: (options?: InvokeOptions) => __TAURI_INVOKE<string>("get_log_directory", undefined, options),
+	createGroup: (payload: GroupRequestDto, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_group", { payload }, options),
+	renameGroup: (groupId: string, newName: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_group", { groupId, newName }, options),
+	deleteGroup: (groupId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_group", { groupId }, options),
+	setGroupMods: (groupId: string, mods: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_group_mods", { groupId, mods }, options),
+	addGroupProfile: (groupId: string, profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_group_profile", { groupId, profileId }, options),
+	removeGroupProfile: (groupId: string, profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_group_profile", { groupId, profileId }, options),
 };
 
 /** Events */
@@ -234,7 +234,7 @@ export type UpdateUserSettingsDto = {
 };
 
 export type UserSettingsResponseDto = {
-	defaultGame?: SupportedGames | null,
+	defaultGame: SupportedGames,
 	steamPath?: string | null,
 	steamLibraryPath?: string | null,
 	/**  Auto-detected paths, used when the user hasn't set an override. */
@@ -246,15 +246,6 @@ export type UserSettingsResponseDto = {
 };
 
 /* Tauri Specta runtime */
-async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {
-    try {
-        return { status: "ok", data: await result };
-    } catch (e) {
-        if (e instanceof Error) throw e;
-        return { status: "error", error: e as any };
-    }
-}
-
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
 
 type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;

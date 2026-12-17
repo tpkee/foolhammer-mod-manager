@@ -16,8 +16,6 @@ pub mod utils;
 /// The commands and events the frontend can use, with their TypeScript bindings.
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
-        // Commands resolve to `{ status, data | error }`; the frontend's `unwrap` throws
-        .error_handling(tauri_specta::ErrorHandlingMode::Result)
         // One type per DTO: requests and responses never differ in shape
         .disable_serde_phases()
         .commands(tauri_specta::collect_commands![
