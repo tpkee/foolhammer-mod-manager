@@ -36,7 +36,7 @@ export default defineNuxtConfig({
     },
   },
   imports: {
-    dirs: ['~/composables/**', '~/stores/**'],
+    dirs: ['~/api', '~/composables/**', '~/stores/**'],
   },
   components: [
     {
