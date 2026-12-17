@@ -1,6 +1,6 @@
 <template>
   <div class="p-6 flex flex-col flex-1">
-    <template v-if="gameStore.getProfile">
+    <template v-if="currentGame.profile">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="m-0 text-[22px] font-semibold tracking-[-0.01em]">
@@ -9,7 +9,7 @@
           <p class="mt-1 text-muted">
             <i18n-t keypath="mods.subtitle" scope="global">
               <template #profile>
-                <strong class="text-fg font-semibold">{{ gameStore.getProfile.name }}</strong>
+                <strong class="text-fg font-semibold">{{ currentGame.profile.name }}</strong>
               </template>
             </i18n-t>
           </p>
@@ -34,7 +34,7 @@
             type="button"
             class="size-[22px] rounded-full grid place-items-center text-muted-2 hover:bg-hover"
             :aria-label="$t('mods.unlinkGroup', { name: group.name })"
-            @click="draft.unlinkGroup(group.id)"
+            @click="unlink(group.id)"
           >
             <IconMiClose class="size-3" />
           </button>
@@ -51,7 +51,9 @@
         <span v-if="!linked.length" class="text-[13px] text-faint">{{ $t('mods.noLinkedGroups') }}</span>
         <button
           type="button"
-          class="px-3 py-1 border border-dashed border-line-dashed rounded-full text-[13px] text-fg-2 hover:bg-hover"
+          class="px-3 py-1 border border-dashed border-line-dashed rounded-full text-[13px] text-fg-2 hover:bg-hover disabled:opacity-50 disabled:hover:bg-transparent"
+          :disabled="allLinked"
+          :title="allLinked ? $t('dialogs.linkGroup.allLinked') : undefined"
           @click="linking = true"
         >
           {{ $t('mods.linkGroup') }}
@@ -60,14 +62,6 @@
 
       <!-- Controls -->
       <div class="flex flex-wrap items-center gap-2.5 mt-3">
-        <button
-          v-if="table?.hasFilters"
-          type="button"
-          class="px-3 py-[7px] border border-field rounded-full text-[13px] text-fg-2 hover:bg-hover"
-          @click="table?.clearFilters()"
-        >
-          {{ $t('mods.columnFilters', filterCount) }} · {{ $t('common.clear') }}
-        </button>
         <app-switch
           data-tour="order"
           :model-value="!draft.isAuto"
@@ -84,7 +78,7 @@
           ref="table"
           v-model:filters="filters"
           v-model:sorting="sorting"
-          :loading="gameStore.fetchStatus === 'pending' && !draft.totalCount"
+          :loading="currentGame.fetchStatus === 'pending' && !draft.totalCount"
           @add-mods="addingMods = true"
         />
       </div>
@@ -92,30 +86,37 @@
       <mods-edit-bar />
     </template>
 
-    <div v-else-if="gameStore.fetchStatus !== 'pending'" class="py-12 px-6 border border-dashed border-line-3 rounded-[14px] text-center text-muted">
+    <div v-else-if="currentGame.fetchStatus !== 'pending'" class="py-12 px-6 border border-dashed border-line-3 rounded-[14px] text-center text-muted">
       <p class="m-0 mb-1.5 text-fg font-semibold">
-        {{ gameStore.selectedGame ? $t('mods.empty.noProfileTitle') : $t('mods.empty.noGameTitle') }}
+        {{ $t('mods.empty.noProfileTitle') }}
       </p>
       <p class="m-0 mb-3.5">
-        {{ gameStore.selectedGame ? $t('mods.empty.noProfileText') : $t('mods.empty.noGameText') }}
+        {{ $t('mods.empty.noProfileText') }}
       </p>
-      <app-button v-if="gameStore.selectedGame" variant="secondary" @click="creating = true">
+      <app-button variant="secondary" @click="creating = true">
         {{ $t('profiles.new') }}
       </app-button>
     </div>
 
     <dialog-add-mods v-model:open="addingMods" />
     <dialog-link-group v-model:open="linking" />
+    <dialog-unlink-group
+      v-model:open="unlinking.open"
+      :group-name="unlinking.group?.name ?? ''"
+      :profile-name="currentGame.profile?.name ?? ''"
+      :count="unlinking.count"
+      @confirm="confirmUnlink"
+    />
     <dialog-new-profile v-model:open="creating" />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { SortingState } from '@tanstack/vue-table'
-import type { ModFilters } from '~/components/TableMods.vue'
+import type { ModFilters } from '~/components/mods/TableMods.vue'
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 
 const addingMods = ref(false)
@@ -139,7 +140,7 @@ const sorting = ref<SortingState>([
 const showAllLinked = ref(false)
 
 const linked = computed(() => draft.working.groups.flatMap((id) => {
-  const group = gameStore.getGroups.find(g => g.id === id)
+  const group = currentGame.groups.find(g => g.id === id)
   return group
     ? [group]
     : []
@@ -149,19 +150,32 @@ const linkedShown = computed(() => showAllLinked.value || linked.value.length <=
   ? linked.value
   : linked.value.slice(0, 3))
 
-const filterCount = computed(() => {
-  const f = filters.value
-  return [
-    f.status !== 'all',
-    !!f.position.trim(),
-    !!f.query.trim(),
-    f.source !== 'all',
-    !!(f.dateFrom || f.dateTo),
-    f.groups.length > 0,
-  ]
-    .filter(Boolean)
-    .length
+const allLinked = computed(() => currentGame.groups.length > 0
+  && currentGame.groups.every(g => draft.working.groups.includes(g.id)))
+
+// Unlinking asks whether to keep the group's mods, when it would take any out
+const unlinking = reactive({
+  open: false,
+  group: null as Nullable<{ id: string, name: string }>,
+  count: 0,
 })
+
+function unlink(groupId: string) {
+  const count = draft.unlinkRemovals(groupId)
+  if (!count) {
+    draft.unlinkGroup(groupId)
+    return
+  }
+  unlinking.group = currentGame.groups.find(g => g.id === groupId) ?? null
+  unlinking.count = count
+  unlinking.open = true
+}
+
+function confirmUnlink(keepMods: boolean) {
+  if (unlinking.group)
+    draft.unlinkGroup(unlinking.group.id, keepMods)
+  unlinking.open = false
+}
 
 const orderHint = computed(() => {
   if (draft.isAuto)

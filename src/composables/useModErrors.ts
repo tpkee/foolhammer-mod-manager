@@ -1,7 +1,7 @@
-import type { ModResponseDto } from '~/types/dto'
+import type { Mod } from '~/types/mods'
 
 interface ModErrorInput {
-  mods: ModResponseDto[]
+  mods: Mod[]
   /** Load position of each mod, 0-based. */
   positions: Map<string, number>
 }
@@ -41,10 +41,10 @@ export function useModErrors(
         })
       }
 
-      if (!mod.enabled || !mod.dependencies?.length)
+      if (!mod.enabled || !mod.dependencies.length)
         continue
 
-      for (const [loadBefore, depName] of mod.dependencies) {
+      for (const { loadBefore, name: depName } of mod.dependencies) {
         const match = resolveDependencyName(depName, byName)
         const dep = match
           ? byName.get(match)

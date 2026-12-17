@@ -1,23 +1,23 @@
-import type { ModResponseDto } from '~/types/dto'
+import type { Mod } from '~/types/mods'
 
 const WORKSHOP_ID = /content[/\\]\d+[/\\](\d+)/
 
 /** How mods are named and described across the app, following the "show file names" setting. */
 export function useModDisplay() {
   const { t } = useI18n()
-  const settingsStore = useSettingsStore()
-  const gameStore = useGameStore()
+  const { data: settings } = useSettings()
+  const currentGame = useCurrentGameStore()
 
-  const showFileNames = computed(() => settingsStore.settings?.invertModNames ?? false)
+  const showFileNames = computed(() => settings.value?.invertModNames ?? false)
 
-  const customNames = computed(() => new Map(Object.entries(gameStore.currentGame?.customNames ?? {})))
+  const customNames = computed(() => new Map(Object.entries(currentGame.game?.customNames ?? {})))
 
-  function customName(name: string, mod?: Pick<ModResponseDto, 'customName'>) {
+  function customName(name: string, mod?: Pick<Mod, 'customName'>) {
     return mod?.customName ?? customNames.value.get(name) ?? null
   }
 
   /** Main label: the custom name, or the file name when the setting asks for it. */
-  function title(name: string, mod?: Pick<ModResponseDto, 'customName'>) {
+  function title(name: string, mod?: Pick<Mod, 'customName'>) {
     const custom = customName(name, mod)
     return showFileNames.value
       ? name
@@ -25,7 +25,7 @@ export function useModDisplay() {
   }
 
   /** Secondary label: whichever name the title doesn't show. */
-  function subtitle(name: string, mod?: Pick<ModResponseDto, 'customName'>) {
+  function subtitle(name: string, mod?: Pick<Mod, 'customName'>) {
     const custom = customName(name, mod)
     return showFileNames.value
       ? (custom ?? '')

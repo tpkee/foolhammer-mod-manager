@@ -1,53 +1,31 @@
-import type { GameRunnerStatus } from '~/types/GameRunnerStatus'
+import type { GameStatus } from '~/types/runner'
 
-/** Whether the game is starting or running, as reported by the backend's `game_status` event. */
+/** The game run: status from the backend, plus what it was launched with. */
 export const useRunnerStore = defineStore('runnerStore', () => {
-  const status = ref<GameRunnerStatus>('idle')
+  const { data } = useGameStatus()
+  const { mutateAsync: startGame, isPending: isStarting } = useStartGame()
+  const { mutateAsync: stopGame } = useStopGame()
+
   /** What the game was launched with: a profile or save name. */
   const runningWith = ref('')
 
-  async function init() {
-    try {
-      status.value = await useTauriInvoke<GameRunnerStatus>('get_game_status')
-    }
-    catch (error) {
-      console.error('Failed to read the game status:', error)
-    }
-    return useTauriListener<GameRunnerStatus>('game_status', (event) => {
-      status.value = event.payload
-    })
-  }
+  const status = computed<GameStatus>(() => isStarting.value && data.value === 'idle'
+    ? 'starting'
+    : data.value ?? 'idle')
 
   async function start(gameId: string, profileId: string, label: string, saveName?: string) {
-    status.value = 'starting'
     runningWith.value = label
-    try {
-      await useTauriInvoke('start_game', { gameId, profileId, saveName: saveName ?? null })
-    }
-    catch (error) {
-      console.error('Failed to start the game:', error)
-      status.value = 'idle'
-      throw error
-    }
+    await startGame({ gameId, profileId, saveName })
   }
 
   async function stop() {
     try {
-      await useTauriInvoke('stop_game')
+      await stopGame()
     }
     catch (error) {
       console.error('Failed to stop the game:', error)
     }
-    finally {
-      status.value = 'idle'
-    }
   }
 
-  return {
-    status,
-    runningWith,
-    init,
-    start,
-    stop,
-  }
+  return { status, runningWith, start, stop }
 })

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use steamlocate::SteamDir;
-use tauri::Emitter;
+use tauri_specta::Event as _;
 
 use crate::db::{Db, schema::mods};
 use crate::stores::mods::mod_ids;
@@ -308,7 +308,7 @@ pub fn enrich_missing_workshop_names(app_handle: &tauri::AppHandle, game_id: Sup
                 packs: true,
                 saves: false,
             };
-            if let Err(e) = app_handle.emit(crate::events::AppEvent::GameChanged.into(), change) {
+            if let Err(e) = change.emit(app_handle) {
                 log::warn!("Failed to emit game_changed after enrichment: {:?}", e);
             }
         }

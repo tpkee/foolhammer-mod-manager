@@ -41,6 +41,12 @@ const attrs = useAttrs()
 
 const inputAttrs = computed(() => {
   const { class: _class, ...rest } = attrs
-  return rest
+  // No autocorrect by default: it rewrites mod and profile names when the field loses focus
+  return {
+    autocorrect: 'off',
+    autocapitalize: 'off',
+    spellcheck: false,
+    ...rest,
+  }
 })
 </script>

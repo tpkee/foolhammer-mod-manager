@@ -1,9 +1,10 @@
-import type { ModResponseDto, ProfileResponseDto } from '~/types/dto'
+import type { Mod } from '~/types/mods'
+import type { Profile } from '~/types/profiles'
 import { compareModNames } from '~/utils/sort'
 
 export interface ProfileDraft {
   /** Mods in load order when in Custom mode; in Automatic mode the order is by file name. */
-  mods: ModResponseDto[]
+  mods: Mod[]
   manualMode: boolean
   groups: string[]
 }
@@ -15,8 +16,10 @@ type MoveTarget = number | 'top' | 'bottom'
  * stays a draft (with undo/redo) until `save()`.
  */
 export const useDraftStore = defineStore('draftStore', () => {
-  const gameStore = useGameStore()
-  const { toast } = useToast()
+  const currentGame = useCurrentGameStore()
+  const { toast } = useToastStore()
+  const { t } = useI18n()
+  const { mutateAsync: saveProfile } = useSaveProfile()
 
   const profileId = ref<Nullable<string>>(null)
   const baseline = ref<ProfileDraft>(emptyDraft())
@@ -60,28 +63,28 @@ export const useDraftStore = defineStore('draftStore', () => {
 
     const base = baseline.value
     const draft = working.value
-    const before = new Map(base.mods.map((mod, i) => [
-      mod.name,
-      { enabled: mod.enabled, index: i },
-    ]))
-    const keepsOrder = draft.manualMode && base.manualMode
-    let count = 0
-
-    draft.mods.forEach((mod, i) => {
-      const old = before.get(mod.name)
-      if (!old)
-        count++
-      else if (old.enabled !== mod.enabled)
-        count++
-      else if (keepsOrder && old.index !== i)
-        count++
-    })
+    const linked = draft.groups.filter(g => !base.groups.includes(g))
+    const unlinked = base.groups.filter(g => !draft.groups.includes(g))
+    const before = new Map(base.mods.map(mod => [mod.name, mod]))
     const now = new Set(draft.mods.map(mod => mod.name))
-    count += base.mods.filter(mod => !now.has(mod.name)).length
+
+    // Each (un)linked group is one change, the mods it brought or took away included
+    let count = linked.length + unlinked.length
+    for (const mod of draft.mods) {
+      const old = before.get(mod.name)
+      if (!old) {
+        if (!byGroup(mod, linked))
+          count++
+      }
+      else if (old.enabled !== mod.enabled) {
+        count++
+      }
+    }
+    count += base.mods.filter(mod => !now.has(mod.name) && !byGroup(mod, unlinked)).length
     if (base.manualMode !== draft.manualMode)
       count++
-    if ([...base.groups].sort().join() !== [...draft.groups].sort().join())
-      count++
+    if (draft.manualMode)
+      count += movedCount(loadOrder(base), draft.mods)
 
     return Math.max(count, 1)
   })
@@ -91,7 +94,7 @@ export const useDraftStore = defineStore('draftStore', () => {
 
   // ---- Sync with the selected profile
 
-  watch(() => gameStore.getProfile, (profile) => {
+  watch(() => currentGame.profile, (profile) => {
     const next = fromProfile(profile)
 
     // Same profile reloaded (after a rename, a folder change…): keep unsaved edits, and
@@ -209,7 +212,7 @@ export const useDraftStore = defineStore('draftStore', () => {
   }
 
   function linkGroup(groupId: string) {
-    const group = gameStore.getGroups.find(g => g.id === groupId)
+    const group = currentGame.groups.find(g => g.id === groupId)
     if (!group)
       return
     edit((draft) => {
@@ -233,11 +236,18 @@ export const useDraftStore = defineStore('draftStore', () => {
     })
   }
 
-  function unlinkGroup(groupId: string) {
+  /** Mods that unlinking `groupId` would take out of the profile. */
+  function unlinkRemovals(groupId: string) {
+    return working.value.mods.filter(mod => !mod.addedByUser && mod.groups?.length === 1 && mod.groups[0] === groupId).length
+  }
+
+  /**
+   * Like the backend: hand-added mods stay; a group's mod leaves with the last group
+   * providing it, unless `keepMods`, which makes it the profile's own.
+   */
+  function unlinkGroup(groupId: string, keepMods = false) {
     edit((draft) => {
       draft.groups = draft.groups.filter(g => g !== groupId)
-      // Like the backend: hand-added mods stay; a group's mod leaves with the last group
-      // providing it (the backend keeps its state for when the group is linked again)
       draft.mods = draft.mods.filter((mod) => {
         if (!mod.groups?.includes(groupId))
           return true
@@ -245,6 +255,8 @@ export const useDraftStore = defineStore('draftStore', () => {
         mod.groups = rest.length
           ? rest
           : null
+        if (keepMods && !rest.length)
+          mod.addedByUser = true
         return mod.addedByUser || rest.length > 0
       })
     })
@@ -252,10 +264,10 @@ export const useDraftStore = defineStore('draftStore', () => {
 
   // ---- Save / discard
 
-  async function save(message = staticTranslation('toasts.saved')) {
-    const gameId = gameStore.selectedGame
+  async function save(message = t('toasts.saved')) {
+    const gameId = currentGame.gameId
     const id = profileId.value
-    if (!gameId || !id)
+    if (!id)
       return
     // Every edit was undone: nothing to store, just close the edits
     if (!isDirty.value) {
@@ -267,29 +279,17 @@ export const useDraftStore = defineStore('draftStore', () => {
     isSaving.value = true
 
     try {
-      await useTauriInvoke('save_profile', {
-        profileId: id,
-        payload: {
-          manualMode: draft.manualMode,
-          groups: draft.groups,
-          mods: draft.mods.map((mod, i) => ({
-            name: mod.name,
-            enabled: mod.enabled,
-            order: i + 1,
-          })),
-        },
-      })
+      await saveProfile({ gameId, profileId: id, edits: draft })
 
       // The reload resets the draft to what was saved
       baseline.value = draft
       working.value = clone(draft)
       commit()
-      await gameStore.fetchGame()
       toast(message)
     }
     catch (error) {
       console.error('Failed to save profile changes:', error)
-      toast(staticTranslation('toasts.saveError'))
+      toast(t('toasts.saveError'))
       throw error
     }
     finally {
@@ -305,8 +305,8 @@ export const useDraftStore = defineStore('draftStore', () => {
   // ---- Helpers
 
   /** A mod entry for an installed pack; like the backend, packs that aren't installed are skipped. */
-  function newMod(name: string, groupId?: string): Nullable<ModResponseDto> {
-    const pack = gameStore.getGameMods.find(p => p.name === name)
+  function newMod(name: string, groupId?: string): Nullable<Mod> {
+    const pack = currentGame.packs.find(p => p.name === name)
     if (!pack)
       return null
     return {
@@ -325,7 +325,7 @@ export const useDraftStore = defineStore('draftStore', () => {
         ? [groupId]
         : null,
       addedByUser: !groupId,
-      order: null,
+      order: 0,
     }
   }
 
@@ -358,6 +358,7 @@ export const useDraftStore = defineStore('draftStore', () => {
     removeMod,
     linkGroup,
     unlinkGroup,
+    unlinkRemovals,
     save,
     discard,
   }
@@ -376,7 +377,7 @@ function rebase(old: ProfileDraft, mine: ProfileDraft, fresh: ProfileDraft): Pro
   const mineMods = new Map(mine.mods.map(mod => [mod.name, mod]))
   const freshMods = new Map(fresh.mods.map(mod => [mod.name, mod]))
 
-  const mods: ModResponseDto[] = []
+  const mods: Mod[] = []
   // Keep my order for mods still around, then append what arrived meanwhile
   for (const mod of mine.mods) {
     const before = oldMods.get(mod.name)
@@ -419,7 +420,7 @@ function rebase(old: ProfileDraft, mine: ProfileDraft, fresh: ProfileDraft): Pro
   }
 }
 
-function fromProfile(profile: Nullable<ProfileResponseDto>): ProfileDraft {
+function fromProfile(profile: Nullable<Profile>): ProfileDraft {
   if (!profile)
     return emptyDraft()
   return {
@@ -432,6 +433,47 @@ function fromProfile(profile: Nullable<ProfileResponseDto>): ProfileDraft {
 /** The order the game uses on its own: by file name. */
 export function autoOrder<T extends { name: string }>(mods: T[]): T[] {
   return mods.toSorted((a, b) => compareModNames(a.name, b.name))
+}
+
+/** Mods in the order the game loads them. */
+function loadOrder(draft: ProfileDraft): Mod[] {
+  return draft.manualMode
+    ? draft.mods
+    : autoOrder(draft.mods)
+}
+
+/** Whether a group-provided mod came or went with one of `groups`. */
+function byGroup(mod: Mod, groups: string[]): boolean {
+  return !mod.addedByUser && !!mod.groups?.some(g => groups.includes(g))
+}
+
+/**
+ * How many mods were moved to go from `before` to `after`: those outside the longest run
+ * kept in the same relative order, so one drag is one move however many rows it shifts.
+ */
+function movedCount(before: Mod[], after: Mod[]): number {
+  const index = new Map(before.map((mod, i) => [mod.name, i]))
+  const sequence = after.flatMap((mod) => {
+    const i = index.get(mod.name)
+    return i === undefined
+      ? []
+      : [i]
+  })
+  // Longest increasing subsequence, patience sorting
+  const tails: number[] = []
+  for (const value of sequence) {
+    let lo = 0
+    let hi = tails.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (tails[mid]! < value)
+        lo = mid + 1
+      else
+        hi = mid
+    }
+    tails[lo] = value
+  }
+  return sequence.length - tails.length
 }
 
 /** What counts as a change: membership, on/off, custom order, mode and linked groups. */

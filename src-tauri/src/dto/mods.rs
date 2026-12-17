@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::{db::models::ModName, mods::pack::ModPack};
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModResponseDto {
     pub name: String,
@@ -47,7 +47,7 @@ impl ModResponseDto {
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModRequestDto {
     pub name: String,

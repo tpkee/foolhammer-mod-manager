@@ -10,7 +10,7 @@ use crate::{
 };
 use std::collections::{HashMap, HashSet};
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileRequestDto {
     pub id: Option<uuid::Uuid>,
@@ -25,7 +25,7 @@ pub struct ProfileRequestDto {
     pub copy_from: Option<uuid::Uuid>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileSaveDto {
     pub manual_mode: Option<bool>,
@@ -33,7 +33,7 @@ pub struct ProfileSaveDto {
     pub mods: Vec<ModRequestDto>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileResponseDto {
     pub id: uuid::Uuid,
@@ -43,7 +43,7 @@ pub struct ProfileResponseDto {
     pub groups: Vec<uuid::Uuid>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileSummaryDto {
     pub id: uuid::Uuid,
@@ -51,6 +51,7 @@ pub struct ProfileSummaryDto {
     pub manual_mode: bool,
     pub groups: Vec<uuid::Uuid>,
     pub mods: Vec<String>,
+    #[specta(type = u32)]
     pub enabled_count: usize,
 }
 

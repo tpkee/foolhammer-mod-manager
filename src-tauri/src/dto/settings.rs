@@ -5,10 +5,10 @@ use crate::{
     supported_games::SupportedGames, utils::steam::SteamConfig,
 };
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UserSettingsResponseDto {
-    pub default_game: Option<SupportedGames>,
+    pub default_game: SupportedGames,
     pub steam_path: Option<PathBuf>,
     pub steam_library_path: Option<PathBuf>,
     /// Auto-detected paths, used when the user hasn't set an override.
@@ -19,7 +19,7 @@ pub struct UserSettingsResponseDto {
     pub setup_step: u8,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateUserSettingsDto {
     pub steam_path: Option<PathBuf>,
@@ -37,7 +37,7 @@ impl From<&SettingsStore> for UserSettingsResponseDto {
             .find_game_library(settings.default_game)
             .or_else(|| detected_steam_path.clone());
         Self {
-            default_game: Some(settings.default_game),
+            default_game: settings.default_game,
             steam_path: settings.steam_path.clone(),
             steam_library_path: settings.steam_library_path.clone(),
             detected_steam_path,

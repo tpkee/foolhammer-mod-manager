@@ -3,7 +3,7 @@ use std::fmt;
 /// This type is used throughout the application as the canonical representation
 /// of a game identifier. It serializes to the Steam App ID (e.g. `1142710`) and
 /// implements conversions to/from numeric and string forms.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(try_from = "String", into = "String")]
 pub enum SupportedGames {
     Warhammer3,

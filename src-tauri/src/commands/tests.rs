@@ -263,7 +263,7 @@ fn linking_shows_installed_group_mods_off_and_unlinking_prunes_them() {
         ("a".into(), true, false, 1)
     );
 
-    group_cmds::remove_group_profile(db(&app), G_UNITS, P_MAIN).unwrap();
+    group_cmds::remove_group_profile(db(&app), G_UNITS, P_MAIN, false).unwrap();
     assert_eq!(names(&shown(&app, P_MAIN, &["a", "own"])), ["own"]);
 
     group_cmds::add_group_profile(db(&app), G_UNITS, P_MAIN).unwrap();
@@ -271,6 +271,20 @@ fn linking_shows_installed_group_mods_off_and_unlinking_prunes_them() {
         shown(&app, P_MAIN, &["a", "own"])[0],
         ("a".into(), false, false, 1),
         "state isn't kept across an unlink"
+    );
+}
+
+#[test]
+fn unlinking_can_keep_the_group_mods_as_the_profiles_own() {
+    let app = app();
+    linked_game(&app);
+    set_profile_mods(&app, P_MAIN, vec![request("a", true), request("own", true)]).unwrap();
+
+    group_cmds::remove_group_profile(db(&app), G_UNITS, P_MAIN, true).unwrap();
+    assert_eq!(
+        shown(&app, P_MAIN, &["a", "own"]),
+        [("a".into(), true, true, 0), ("own".into(), true, true, 0)],
+        "a stays, keeps its state and is now added by the user"
     );
 }
 

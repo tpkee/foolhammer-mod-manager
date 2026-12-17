@@ -13,16 +13,14 @@
 
 <script lang="ts" setup>
 const props = defineProps<{
-  gameId: Nullable<string>
+  gameId: string
 }>()
 
 const { t, te } = useI18n()
 
-const image = computed(() => props.gameId
-  ? useGameImage(props.gameId)
-  : null)
+const image = computed(() => gameImage(props.gameId))
 
-const short = computed(() => props.gameId && te(`gamesShort.${props.gameId}`)
+const short = computed(() => te(`gamesShort.${props.gameId}`)
   ? t(`gamesShort.${props.gameId}`)
   : '?')
 </script>

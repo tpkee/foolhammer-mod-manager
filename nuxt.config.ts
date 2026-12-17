@@ -36,7 +36,7 @@ export default defineNuxtConfig({
     },
   },
   imports: {
-    dirs: ['~/composables/**', '~/stores/**'],
+    dirs: ['~/api', '~/composables/**', '~/stores/**'],
   },
   components: [
     {
@@ -45,7 +45,7 @@ export default defineNuxtConfig({
     },
   ],
   pinia: {
-    storesDirs: ['~/src/stores/**'],
+    storesDirs: ['~/stores/**'],
   },
   ssr: false,
   css: ['~/assets/css/main.css'],

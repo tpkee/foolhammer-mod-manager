@@ -2,7 +2,7 @@
 import type { FilterFnOption, RowData, SortFnOption } from '@tanstack/vue-table'
 import type { AppColumn, AppColumnDef, AppTableFeatures } from '~/utils/table'
 import { Fragment, h } from 'vue'
-import { getSlotValue } from '~/utils/table'
+import { appTableKey, getSlotValue } from '~/utils/table'
 
 defineOptions({
   render: () => null,
@@ -31,7 +31,10 @@ const slots = defineSlots<{
   header?: (props: { column: AppColumn<T> }) => any
 }>()
 
-const { registerColumn } = injectAppTable()
+const context = inject(appTableKey, null)
+if (!context)
+  throw new Error('<app-table-column> must be used inside <app-table>')
+const { registerColumn } = context
 
 const def = computed(() => {
   const column: Record<string, unknown> = {

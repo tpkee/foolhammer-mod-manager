@@ -31,13 +31,10 @@
     "unlinkGroup": "Unlink {name}",
     "noLinkedGroups": "None yet.",
     "linkGroup": "+ Link a group",
-    "columnFilters": "{count} column filter | {count} column filters",
     "customLoadOrder": "Custom load order",
     "empty": {
       "noProfileTitle": "No profile yet",
-      "noGameTitle": "No game selected",
-      "noProfileText": "Create a profile to choose which mods load.",
-      "noGameText": "Pick a game in the sidebar, or check its folders in Settings."
+      "noProfileText": "Create a profile to choose which mods load."
     },
     "orderHint": {
       "auto": "Sorted by file name, the same way the game loads them. Mods higher up load first.",
@@ -110,7 +107,6 @@
     },
     "filterLabel": "Filter profiles by name",
     "empty": {
-      "noGame": "Pick a game to see its profiles.",
       "loadError": "Couldn’t load the profiles.",
       "noMatch": "No profiles match this filter.",
       "title": "No profiles yet",
@@ -151,7 +147,6 @@
     "noProfiles": "No profiles yet.",
     "filterLabel": "Filter groups by name",
     "empty": {
-      "noGame": "Pick a game to see its groups.",
       "loadError": "Couldn’t load the groups.",
       "noMatch": "No groups match this filter.",
       "title": "No groups yet."
@@ -213,8 +208,7 @@
     "gameLabel": "Game: {name}",
     "series": "Total War",
     "expand": "Expand sidebar",
-    "collapse": "Collapse sidebar",
-    "noGame": "No game"
+    "collapse": "Collapse sidebar"
   },
   "topBar": {
     "modsOn": "{enabled} of {total} mods on"
@@ -222,10 +216,10 @@
   "editBar": {
     "unsaved": "No unsaved changes | {count} unsaved change | {count} unsaved changes",
     "notApplied": "not applied until you save",
-    "undoLabel": "Undo (Ctrl+Z)",
-    "undoTitle": "Undo · Ctrl+Z",
-    "redoLabel": "Redo (Ctrl+Shift+Z)",
-    "redoTitle": "Redo · Ctrl+Shift+Z",
+    "undoLabel": "Undo ({shortcut})",
+    "undoTitle": "Undo · {shortcut}",
+    "redoLabel": "Redo ({shortcut})",
+    "redoTitle": "Redo · {shortcut}",
     "discard": "Discard",
     "save": "Save changes"
   },
@@ -255,7 +249,7 @@
     "new": "New profile…",
     "duplicate": "Duplicate “{name}”",
     "copyFrom": "Copy mods from another profile…",
-    "setDefault": "Open this profile on start",
+    "setDefault": "Set as default",
     "delete": "Delete profile…",
     "meta": "{on} of {total} mods on · {order} order"
   },
@@ -354,6 +348,13 @@
       "title": "Save changes to “{name}”?",
       "description": "You have unsaved changes. Save them before switching, or discard them.",
       "submit": "Save and switch"
+    },
+    "unlinkGroup": {
+      "title": "Unlink “{group}” from {profile}?",
+      "description": "Choose what happens to the group’s mods that no other linked group provides.",
+      "descriptionCount": "Nothing else provides its mods, so they leave with it. You can keep them as part of the profile instead. | Nothing else provides its {count} mod, so it leaves with the group. You can keep it as part of the profile instead. | Nothing else provides its {count} mods, so they leave with the group. You can keep them as part of the profile instead.",
+      "keep": "Keep the mods",
+      "remove": "Remove the mods"
     }
   },
   "modErrors": {
@@ -417,7 +418,7 @@
       },
       "issues": {
         "title": "Problems, with fixes",
-        "body": "A red triangle next to a mod means a missing dependency, wrong load order or missing file. Hover it to see which pack. Filter the list to show only mods with problems."
+        "body": "A red triangle next to a mod means a missing dependency, wrong load order or missing file. Hover it to see which pack. The filter next to Name shows only mods with problems."
       },
       "groups": {
         "title": "Groups",

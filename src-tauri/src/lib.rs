@@ -13,6 +13,63 @@ pub mod stores;
 pub mod supported_games;
 pub mod utils;
 
+/// The commands and events the frontend can use, with their TypeScript bindings.
+fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
+    tauri_specta::Builder::<tauri::Wry>::new()
+        // One type per DTO: requests and responses never differ in shape
+        .disable_serde_phases()
+        .commands(tauri_specta::collect_commands![
+            commands::games::start_game,
+            commands::games::stop_game,
+            commands::games::get_game_status,
+            commands::games::update_game,
+            commands::games::get_supported_games,
+            commands::games::get_installed_games,
+            commands::games::open_game,
+            commands::games::get_game,
+            commands::games::get_packs,
+            commands::games::get_saves,
+            commands::games::set_default_profile,
+            commands::profiles::create_profile,
+            commands::profiles::rename_profile,
+            commands::profiles::rename_mod,
+            commands::profiles::delete_profile,
+            commands::profiles::get_profile,
+            commands::profiles::save_profile,
+            commands::settings::get_user_settings,
+            commands::settings::set_default_game,
+            commands::settings::set_invert_mod_names,
+            commands::settings::set_setup_step,
+            commands::settings::complete_setup,
+            commands::settings::update_settings,
+            commands::settings::get_log_directory,
+            commands::groups::create_group,
+            commands::groups::rename_group,
+            commands::groups::delete_group,
+            commands::groups::set_group_mods,
+            commands::groups::add_group_profile,
+            commands::groups::remove_group_profile,
+        ])
+        .events(tauri_specta::collect_events![
+            events::UpdateUserSettings,
+            events::GameChanged,
+            state::GameStatus,
+        ])
+}
+
+/// Writes the frontend bindings to `src/api/generated/bindings.ts`.
+pub fn export_bindings() -> Result<(), String> {
+    specta_builder()
+        .export(
+            specta_typescript::Typescript::default(),
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../src/api/generated/bindings.ts"
+            ),
+        )
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let log_level = if cfg!(debug_assertions) {
@@ -20,6 +77,14 @@ pub fn run() {
     } else {
         log::LevelFilter::Info
     };
+
+    let builder = specta_builder();
+    let invoke_handler = builder.invoke_handler();
+
+    #[cfg(debug_assertions)]
+    if let Err(e) = export_bindings() {
+        log::error!("Failed to export the TypeScript bindings: {e}");
+    }
 
     tauri::Builder::default()
         .plugin(
@@ -40,6 +105,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::default().build())
         .setup(move |app| {
+            builder.mount_events(app)?;
             let app_handle = app.handle();
 
             log::info!("Foolhammer {} starting", app.package_info().version);
@@ -85,38 +151,16 @@ pub fn run() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::games::start_game,
-            commands::games::stop_game,
-            commands::games::get_game_status,
-            commands::games::update_game,
-            commands::games::get_supported_games,
-            commands::games::get_installed_games,
-            commands::games::open_game,
-            commands::games::get_game,
-            commands::games::get_packs,
-            commands::games::get_saves,
-            commands::games::set_default_profile,
-            commands::profiles::create_profile,
-            commands::profiles::rename_profile,
-            commands::profiles::rename_mod,
-            commands::profiles::delete_profile,
-            commands::profiles::get_profile,
-            commands::profiles::save_profile,
-            commands::settings::get_user_settings,
-            commands::settings::set_default_game,
-            commands::settings::set_invert_mod_names,
-            commands::settings::set_setup_step,
-            commands::settings::complete_setup,
-            commands::settings::update_settings,
-            commands::settings::get_log_directory,
-            commands::groups::create_group,
-            commands::groups::rename_group,
-            commands::groups::delete_group,
-            commands::groups::set_group_mods,
-            commands::groups::add_group_profile,
-            commands::groups::remove_group_profile,
-        ])
+        .invoke_handler(invoke_handler)
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod bindings {
+    /// `cargo test export_bindings` regenerates the frontend bindings.
+    #[test]
+    fn export_bindings() {
+        super::export_bindings().expect("Failed to export the TypeScript bindings");
+    }
 }

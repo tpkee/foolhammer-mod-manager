@@ -84,7 +84,7 @@
               :disabled="isLoading"
               class="w-full flex items-center gap-3 p-3.5 border border-line rounded-xl bg-rail text-left hover:enabled:bg-hover data-[state=open]:bg-hover data-[state=open]:border-accent"
             >
-              <setup-game-card-content :game-id="gameStore.selectedGame" :name="gameName" :installed="isInstalled" :details="modsFoundText">
+              <setup-game-card-content :game-id="currentGame.gameId" :name="gameName" :installed="isInstalled" :details="modsFoundText">
                 <IconMiChevronDown class="size-4 text-muted-2" aria-hidden="true" />
               </setup-game-card-content>
             </DropdownMenuTrigger>
@@ -102,17 +102,17 @@
                   @select="selectGame(item.id)"
                 >
                   <game-chip :game-id="item.id" class="size-7" />
-                  <span class="flex-1 min-w-0 truncate" :class="{ 'font-semibold': item.id === gameStore.selectedGame }">{{ item.name }}</span>
+                  <span class="flex-1 min-w-0 truncate" :class="{ 'font-semibold': item.id === currentGame.gameId }">{{ item.name }}</span>
                   <span class="text-xs" :class="item.installed ? 'text-ok-fg' : 'text-muted-2'">
                     {{ item.installed ? $t('setup.game.installed') : $t('setup.game.notFound') }}
                   </span>
-                  <IconMiCheck v-if="item.id === gameStore.selectedGame" class="size-4 text-accent-fg" aria-hidden="true" />
+                  <IconMiCheck v-if="item.id === currentGame.gameId" class="size-4 text-accent-fg" aria-hidden="true" />
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenuPortal>
           </DropdownMenuRoot>
           <div v-else class="flex items-center gap-3 p-3.5 border border-line rounded-xl bg-rail">
-            <setup-game-card-content :game-id="gameStore.selectedGame" :name="gameName" :installed="isInstalled" :details="modsFoundText" />
+            <setup-game-card-content :game-id="currentGame.gameId" :name="gameName" :installed="isInstalled" :details="modsFoundText" />
           </div>
           <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-1.5">
@@ -181,18 +181,28 @@ type StartWith = 'all' | 'empty'
 const AUTO_PROFILE_NAME = 'Default'
 
 // Stores
-const gameStore = useGameStore()
-const settingsStore = useSettingsStore()
+const currentGame = useCurrentGameStore()
+const { data: settings } = useSettings()
+const { mutateAsync: updateSettings } = useUpdateSettings()
+const { mutateAsync: updateGame } = useUpdateGame()
+const { mutateAsync: reopenGame } = useReopenGame()
+const { mutateAsync: setSetupStep } = useSetSetupStep()
+const { mutateAsync: setDefaultGame } = useSetDefaultGame()
+const { mutateAsync: completeSetup } = useCompleteSetup()
+const { mutateAsync: renameProfile } = useRenameProfile()
+const { mutateAsync: saveProfile } = useSaveProfile()
+const { mutateAsync: setDefaultProfile } = useSetDefaultProfile()
+const { mutateAsync: createProfile } = useCreateProfile()
 const tourStore = useTourStore()
 
 // Reactive state
 const { t } = useI18n()
-const { toast } = useToast()
+const { toast } = useToastStore()
 
 const steps = ['steam', 'game', 'profile'] as const
 const lastStep = steps.length - 1
 // Resume where an unfinished setup stopped
-const step = ref(Math.min(Math.max(0, settingsStore.settings?.setupStep ?? 0), lastStep))
+const step = ref(Math.min(Math.max(0, settings.value?.setupStep ?? 0), lastStep))
 const isLoading = ref(false)
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 
@@ -206,24 +216,24 @@ const profile = ref<{ name: string, startWith: StartWith }>({
 const nameTouched = ref(false)
 
 // Fetching
-const { data: supportedGames } = await useAsyncData<string[]>('supported-games', () => useTauriInvoke('get_supported_games'), {
-  default: () => [],
-})
-const { data: installedGames } = await useAsyncData<string[]>('installed-games', () => useTauriInvoke('get_installed_games'), {
-  default: () => [],
-})
+const supportedQuery = useSupportedGames()
+const installedQuery = useInstalledGames()
+await Promise.all([
+  supportedQuery.suspense(),
+  installedQuery.suspense(),
+]).catch(() => {})
+const supportedGames = computed(() => supportedQuery.data.value ?? [])
+const installedGames = computed(() => installedQuery.data.value ?? [])
 
 // Computed
-const steamDetected = computed(() => !!(settingsStore.settings?.steamPath || settingsStore.settings?.detectedSteamPath))
+const steamDetected = computed(() => !!(settings.value?.steamPath || settings.value?.detectedSteamPath))
 
-const gameName = computed(() => gameStore.selectedGame
-  ? t(`games.${gameStore.selectedGame}`)
-  : '')
+const gameName = computed(() => t(`games.${currentGame.gameId}`))
 
-const isInstalled = computed(() => !!gameStore.currentGame?.gamePath)
+const isInstalled = computed(() => !!currentGame.game?.gamePath)
 
 const modCounts = computed(() => {
-  const mods = gameStore.getGameMods
+  const mods = currentGame.packs
   const workshop = mods.filter(mod => mod.fromSteamWorkshop).length
   return { total: mods.length, workshop, local: mods.length - workshop }
 })
@@ -231,7 +241,7 @@ const modCounts = computed(() => {
 const games = computed(() => supportedGames.value.map(id => ({
   id,
   name: t(`games.${id}`),
-  installed: installedGames.value.includes(id) || (id === gameStore.selectedGame && isInstalled.value),
+  installed: installedGames.value.includes(id) || (id === currentGame.gameId && isInstalled.value),
 })))
 
 const subtitle = computed(() => steps[step.value] === 'game' && games.value.length > 1
@@ -242,13 +252,18 @@ const modsFoundText = computed(() => t('setup.game.modsFound', { count: modCount
 
 /** The profile the backend made for a fresh game, reused so the user doesn't end up with two. */
 const autoProfile = computed(() => {
-  const profiles = gameStore.getProfiles
+  const profiles = currentGame.profiles
   return profiles.length === 1 && profiles[0]?.name === AUTO_PROFILE_NAME
     ? profiles[0]
     : null
 })
 
-const nameError = computed(() => profileNameError(profile.value.name, gameStore.getProfiles, autoProfile.value?.id))
+const nameError = computed(() => {
+  const key = profileNameError(profile.value.name, currentGame.profiles, autoProfile.value?.id)
+  return key
+    ? t(key)
+    : ''
+})
 const shownNameError = computed(() => nameTouched.value
   ? nameError.value
   : '')
@@ -267,14 +282,14 @@ const startOptions = computed(() => [
 ])
 
 // Watchers
-watch(() => settingsStore.settings, (settings) => {
+watch(() => settings.value, (settings) => {
   steam.value = {
     steamPath: settings?.steamPath ?? settings?.detectedSteamPath ?? '',
     steamLibraryPath: settings?.steamLibraryPath ?? settings?.detectedSteamLibraryPath ?? '',
   }
 }, { immediate: true })
 
-watch(() => gameStore.currentGame, (current) => {
+watch(() => currentGame.game, (current) => {
   game.value = {
     gamePath: current?.gamePath ?? '',
     savesPath: current?.savesPath ?? '',
@@ -283,26 +298,27 @@ watch(() => gameStore.currentGame, (current) => {
 }, { immediate: true })
 
 watch(step, (value) => {
-  useTauriInvoke('set_setup_step', { step: value })
+  setSetupStep(value)
     .catch(error => console.error('Failed to save the setup step:', error))
   nextTick(() => heading.value?.focus())
 })
 
 // Start on an installed game when the default one isn't installed
 const firstInstalled = installedGames.value[0]
-if (firstInstalled && !installedGames.value.includes(gameStore.selectedGame ?? ''))
-  gameStore.setGameId(firstInstalled)
+if (firstInstalled && !installedGames.value.includes(currentGame.gameId))
+  currentGame.setGameId(firstInstalled)
 
 // Methods
 function selectGame(gameId: string) {
   gameError.value = ''
-  gameStore.setGameId(gameId)
+  currentGame.setGameId(gameId)
 }
 
 /** `form` is the unwrapped (reactive) form object, as templates pass it. */
 async function browse<T extends Record<string, string>>(form: T, field: keyof T) {
   try {
-    const selected = await openDialog({ multiple: false, directory: true })
+    // Starts in the folder already set, when there is one
+    const selected = await openDialog({ multiple: false, directory: true, defaultPath: form[field] || undefined })
     if (selected)
       form[field] = selected as T[keyof T]
   }
@@ -320,13 +336,11 @@ function steamOverride(value: string, detected: Nullable<string> | undefined) {
 }
 
 async function saveSteam() {
-  const settings = settingsStore.settings
+  const current = settings.value
   try {
-    await useTauriInvoke('update_settings', {
-      payload: {
-        steamPath: steamOverride(steam.value.steamPath, settings?.detectedSteamPath),
-        steamLibraryPath: steamOverride(steam.value.steamLibraryPath, settings?.detectedSteamLibraryPath),
-      },
+    await updateSettings({
+      steamPath: steamOverride(steam.value.steamPath, current?.detectedSteamPath),
+      steamLibraryPath: steamOverride(steam.value.steamLibraryPath, current?.detectedSteamLibraryPath),
     })
   }
   catch (error) {
@@ -336,7 +350,7 @@ async function saveSteam() {
   }
 
   // The Steam folders decide where the game is detected
-  await gameStore.fetchGame({ open: true }).catch(() => {})
+  await reopenGame(currentGame.gameId).catch(() => {})
   return true
 }
 
@@ -347,17 +361,16 @@ async function saveGame() {
     return false
   }
   gameError.value = ''
-
+  const gameId = currentGame.gameId
   try {
-    await useTauriInvoke('update_game', {
-      gameId: gameStore.selectedGame,
+    await updateGame({
+      gameId,
       payload: {
         gamePath,
         savesPath: game.value.savesPath.trim() || null,
         modsPath: game.value.modsPath.trim() || gamePath,
       },
     })
-    await gameStore.fetchGame()
     return true
   }
   catch (error) {
@@ -368,41 +381,37 @@ async function saveGame() {
 }
 
 async function createFirstProfile() {
-  const gameId = gameStore.selectedGame
+  const gameId = currentGame.gameId
   const name = profile.value.name.trim()
   const mods = profile.value.startWith === 'all'
-    ? gameStore.getGameMods.map(mod => ({
+    ? currentGame.packs.map(mod => ({
         name: mod.name,
         enabled: true,
-        order: null,
       }))
     : []
 
   let profileId = autoProfile.value?.id
   if (profileId) {
     if (name !== autoProfile.value?.name)
-      await useTauriInvoke('rename_profile', { gameId, profileId, newName: name })
-    await useTauriInvoke('save_profile', {
+      await renameProfile({ gameId, profileId, name })
+    await saveProfile({
+      gameId,
       profileId,
-      payload: { mods },
+      edits: { manualMode: false, groups: [], mods },
     })
-    await useTauriInvoke('set_default_profile', { gameId, profileId })
+    await setDefaultProfile({ gameId, profileId })
   }
   else {
-    const created = await useTauriInvoke<{ id: string }>('create_profile', {
-      payload: {
-        gameId,
-        name,
-        default: true,
-        manualMode: false,
-        groups: [],
-        mods,
-      },
+    const created = await createProfile({
+      gameId,
+      name,
+      makeDefault: true,
+      mods: mods.map((mod, i) => ({ ...mod, order: i + 1 })),
     })
     profileId = created.id
   }
 
-  gameStore.setProfile(profileId)
+  currentGame.setProfile(profileId)
 }
 
 async function finish() {
@@ -412,9 +421,9 @@ async function finish() {
 
   try {
     await createFirstProfile()
-    await useTauriInvoke('set_default_game', { gameId: gameStore.selectedGame })
-    await gameStore.fetchGame()
-    await useTauriInvoke('complete_setup')
+    if (currentGame.gameId)
+      await setDefaultGame(currentGame.gameId)
+    await completeSetup()
     await navigateTo('/')
     // Setup is done: now it's the tour's turn
     if (!tourStore.seen && !tourStore.active)

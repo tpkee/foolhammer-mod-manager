@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::mods::pack::ModPack;
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackResponseDto {
     pub name: String,

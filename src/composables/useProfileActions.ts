@@ -1,62 +1,52 @@
 /** Profile actions shared by the profile switcher and the Profiles page. */
 export function useProfileActions() {
   const { t } = useI18n()
-  const gameStore = useGameStore()
+  const currentGame = useCurrentGameStore()
   const draft = useDraftStore()
-  const { toast } = useToast()
+  const { toast } = useToastStore()
+  const { mutateAsync: createProfileMutation } = useCreateProfile()
+  const { mutateAsync: setDefaultProfile } = useSetDefaultProfile()
 
   /** Set while asking whether to save before switching; bind to `<dialog-switch-profile v-model:target>`. */
   const pendingSwitch = ref<Nullable<string>>(null)
 
   /** Makes a profile active, asking first if there are unsaved edits. */
   function switchTo(profileId: string) {
-    if (profileId === gameStore.selectedProfile)
+    if (profileId === currentGame.profileId)
       return
     if (draft.isDirty) {
       pendingSwitch.value = profileId
       return
     }
-    gameStore.setProfile(profileId)
+    currentGame.setProfile(profileId)
   }
 
   async function createProfile(options: { name: string, copyFrom?: Nullable<string>, makeDefault?: boolean }) {
-    const gameId = gameStore.selectedGame
-    if (!gameId)
-      return
+    const created = await createProfileMutation({ gameId: currentGame.gameId, ...options })
 
-    const created = await useTauriInvoke<{ id: string }>('create_profile', {
-      payload: {
-        gameId,
-        name: options.name,
-        default: !!options.makeDefault,
-        copyFrom: options.copyFrom ?? null,
-      },
-    })
-
-    gameStore.setProfile(created.id)
-    await gameStore.fetchGame()
+    currentGame.setProfile(created.id)
     toast(t('profiles.toasts.created', { name: options.name }))
   }
 
   /** Makes a profile active, then runs `then`. With unsaved edits it asks first and `then` is skipped. */
   function activate(profileId: string, then?: () => void) {
-    if (profileId !== gameStore.selectedProfile && draft.isDirty) {
+    if (profileId !== currentGame.profileId && draft.isDirty) {
       switchTo(profileId)
       return
     }
-    gameStore.setProfile(profileId)
+    currentGame.setProfile(profileId)
     then?.()
   }
 
-  async function duplicate(profileId = gameStore.selectedProfile) {
-    const current = gameStore.getProfiles.find(p => p.id === profileId)
+  async function duplicate(profileId = currentGame.profileId) {
+    const current = currentGame.profiles.find(p => p.id === profileId)
     if (!current)
       return
     // The active profile is copied with its unsaved edits
-    if (current.id === gameStore.selectedProfile && draft.isDirty)
+    if (current.id === currentGame.profileId && draft.isDirty)
       await draft.save()
 
-    const names = new Set(gameStore.getProfiles.map(p => p.name))
+    const names = new Set(currentGame.profiles.map(p => p.name))
     let name = t('profiles.copyName', { name: current.name })
     for (let i = 2; names.has(name); i++)
       name = t('profiles.copyNameNumbered', { name: current.name, n: i })
@@ -64,13 +54,11 @@ export function useProfileActions() {
     await createProfile({ name, copyFrom: current.id })
   }
 
-  async function setDefault(profileId = gameStore.selectedProfile) {
-    const gameId = gameStore.selectedGame
-    const profile = gameStore.getProfiles.find(p => p.id === profileId)
-    if (!gameId || !profile)
+  async function setDefault(profileId = currentGame.profileId) {
+    const profile = currentGame.profiles.find(p => p.id === profileId)
+    if (!profile)
       return
-    await useTauriInvoke('set_default_profile', { gameId, profileId: profile.id })
-    await gameStore.fetchGame()
+    await setDefaultProfile({ gameId: currentGame.gameId, profileId: profile.id })
     toast(t('profiles.toasts.isDefault', { name: profile.name }))
   }
 

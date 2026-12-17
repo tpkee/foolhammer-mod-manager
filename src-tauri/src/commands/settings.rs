@@ -1,11 +1,11 @@
 use crate::dto::settings::{UpdateUserSettingsDto, UserSettingsResponseDto};
-use crate::events::AppEvent;
+use crate::events::UpdateUserSettings;
 use crate::stores::StoreDocument;
 use crate::stores::settings::{SettingsKey, SettingsStore};
 use crate::supported_games::SupportedGames;
 use crate::utils::AppError;
-use tauri::Emitter;
 use tauri::Manager;
+use tauri_specta::Event as _;
 
 #[tauri::command]
 pub async fn get_user_settings(
@@ -109,17 +109,17 @@ pub async fn update_settings(
 }
 
 #[tauri::command]
-pub fn get_log_directory(app: tauri::AppHandle) -> Result<String, String> {
+pub fn get_log_directory(app: tauri::AppHandle) -> Result<String, AppError> {
     app.path()
         .app_log_dir()
         .map(|p| p.display().to_string())
-        .map_err(|e| e.to_string())
+        .map_err(|e| AppError::internal(format!("Failed to resolve the log directory: {e}")))
 }
 
 /// Tell the frontend to reload the settings. The change is already saved, so a failed
 /// emit is only logged.
 fn notify_settings_changed(app_handle: &tauri::AppHandle) {
-    if let Err(e) = app_handle.emit(AppEvent::UpdateUserSettings.into(), ()) {
+    if let Err(e) = UpdateUserSettings.emit(app_handle) {
         log::error!("Failed to emit update_user_settings: {e}");
     }
 }
