@@ -54,6 +54,9 @@
             <span class="sr-only">{{ $t('profiles.filterLabel') }}</span>
             <input
               v-model="query"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               type="search"
               :placeholder="$t('common.filterByName')"
               class="flex-1 min-w-0 bg-transparent border-0 py-[5px] text-xs text-fg outline-none placeholder:text-faint"

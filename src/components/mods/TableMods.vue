@@ -89,6 +89,9 @@
           <input
             id="filter-position"
             v-model="filters.position"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
             type="search"
             inputmode="numeric"
             placeholder="#"
@@ -103,6 +106,9 @@
             <span class="sr-only">{{ $t('mods.filters.queryLabel') }}</span>
             <input
               v-model="filters.query"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
               type="search"
               :placeholder="$t('mods.filters.queryPlaceholder')"
               class="flex-1 min-w-0 bg-transparent border-0 py-[5px] text-xs text-fg outline-none placeholder:text-faint"
@@ -185,6 +191,9 @@
               >
                 <input
                   v-model="groupQuery"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
                   type="search"
                   :aria-label="$t('mods.filters.searchGroups')"
                   :placeholder="$t('mods.filters.searchGroups')"
