@@ -1,9 +1,10 @@
-import type { ModResponseDto, ProfileResponseDto } from '~/types/dto'
+import type { Mod } from '~/types/mods'
+import type { Profile } from '~/types/profiles'
 import { compareModNames } from '~/utils/sort'
 
 export interface ProfileDraft {
   /** Mods in load order when in Custom mode; in Automatic mode the order is by file name. */
-  mods: ModResponseDto[]
+  mods: Mod[]
   manualMode: boolean
   groups: string[]
 }
@@ -15,8 +16,10 @@ type MoveTarget = number | 'top' | 'bottom'
  * stays a draft (with undo/redo) until `save()`.
  */
 export const useDraftStore = defineStore('draftStore', () => {
-  const gameStore = useGameStore()
-  const { toast } = useToast()
+  const currentGame = useCurrentGameStore()
+  const { toast } = useToastStore()
+  const { t } = useI18n()
+  const { mutateAsync: saveProfile } = useSaveProfile()
 
   const profileId = ref<Nullable<string>>(null)
   const baseline = ref<ProfileDraft>(emptyDraft())
@@ -91,7 +94,7 @@ export const useDraftStore = defineStore('draftStore', () => {
 
   // ---- Sync with the selected profile
 
-  watch(() => gameStore.getProfile, (profile) => {
+  watch(() => currentGame.profile, (profile) => {
     const next = fromProfile(profile)
 
     // Same profile reloaded (after a rename, a folder change…): keep unsaved edits, and
@@ -209,7 +212,7 @@ export const useDraftStore = defineStore('draftStore', () => {
   }
 
   function linkGroup(groupId: string) {
-    const group = gameStore.getGroups.find(g => g.id === groupId)
+    const group = currentGame.groups.find(g => g.id === groupId)
     if (!group)
       return
     edit((draft) => {
@@ -252,10 +255,10 @@ export const useDraftStore = defineStore('draftStore', () => {
 
   // ---- Save / discard
 
-  async function save(message = staticTranslation('toasts.saved')) {
-    const gameId = gameStore.selectedGame
+  async function save(message = t('toasts.saved')) {
+    const gameId = currentGame.gameId
     const id = profileId.value
-    if (!gameId || !id)
+    if (!id)
       return
     // Every edit was undone: nothing to store, just close the edits
     if (!isDirty.value) {
@@ -267,29 +270,17 @@ export const useDraftStore = defineStore('draftStore', () => {
     isSaving.value = true
 
     try {
-      await useTauriInvoke('save_profile', {
-        profileId: id,
-        payload: {
-          manualMode: draft.manualMode,
-          groups: draft.groups,
-          mods: draft.mods.map((mod, i) => ({
-            name: mod.name,
-            enabled: mod.enabled,
-            order: i + 1,
-          })),
-        },
-      })
+      await saveProfile({ gameId, profileId: id, edits: draft })
 
       // The reload resets the draft to what was saved
       baseline.value = draft
       working.value = clone(draft)
       commit()
-      await gameStore.fetchGame()
       toast(message)
     }
     catch (error) {
       console.error('Failed to save profile changes:', error)
-      toast(staticTranslation('toasts.saveError'))
+      toast(t('toasts.saveError'))
       throw error
     }
     finally {
@@ -305,8 +296,8 @@ export const useDraftStore = defineStore('draftStore', () => {
   // ---- Helpers
 
   /** A mod entry for an installed pack; like the backend, packs that aren't installed are skipped. */
-  function newMod(name: string, groupId?: string): Nullable<ModResponseDto> {
-    const pack = gameStore.getGameMods.find(p => p.name === name)
+  function newMod(name: string, groupId?: string): Nullable<Mod> {
+    const pack = currentGame.packs.find(p => p.name === name)
     if (!pack)
       return null
     return {
@@ -325,7 +316,7 @@ export const useDraftStore = defineStore('draftStore', () => {
         ? [groupId]
         : null,
       addedByUser: !groupId,
-      order: null,
+      order: 0,
     }
   }
 
@@ -376,7 +367,7 @@ function rebase(old: ProfileDraft, mine: ProfileDraft, fresh: ProfileDraft): Pro
   const mineMods = new Map(mine.mods.map(mod => [mod.name, mod]))
   const freshMods = new Map(fresh.mods.map(mod => [mod.name, mod]))
 
-  const mods: ModResponseDto[] = []
+  const mods: Mod[] = []
   // Keep my order for mods still around, then append what arrived meanwhile
   for (const mod of mine.mods) {
     const before = oldMods.get(mod.name)
@@ -419,7 +410,7 @@ function rebase(old: ProfileDraft, mine: ProfileDraft, fresh: ProfileDraft): Pro
   }
 }
 
-function fromProfile(profile: Nullable<ProfileResponseDto>): ProfileDraft {
+function fromProfile(profile: Nullable<Profile>): ProfileDraft {
   if (!profile)
     return emptyDraft()
   return {

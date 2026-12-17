@@ -3,11 +3,11 @@ interface ToastMessage {
   text: string
 }
 
-const messages = ref<ToastMessage[]>([])
-let nextId = 0
-
 /** Short confirmation messages, shown top-center by `<app-toast>`. */
-export function useToast() {
+export const useToastStore = defineStore('toastStore', () => {
+  const messages = ref<ToastMessage[]>([])
+  let nextId = 0
+
   function toast(text: string) {
     // One message at a time, like the design
     messages.value = [
@@ -20,4 +20,4 @@ export function useToast() {
   }
 
   return { messages, toast, dismiss }
-}
+})

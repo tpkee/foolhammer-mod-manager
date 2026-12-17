@@ -16,7 +16,7 @@ export const TOUR_STEPS: TourStep[] = [
 
 /** The guided tour over the Mods screen. `step` is -1 while the tour is off. */
 export const useTourStore = defineStore('tourStore', () => {
-  const gameStore = useGameStore()
+  const currentGame = useCurrentGameStore()
   const step = ref(-1)
   const seen = useLocalStorage('tour-seen', false)
 
@@ -28,7 +28,7 @@ export const useTourStore = defineStore('tourStore', () => {
 
   async function start() {
     // Every step points at the Mods page, which only has content once a profile exists
-    if (!gameStore.getProfile)
+    if (!currentGame.profile)
       return
     await navigateTo('/')
     step.value = 0
