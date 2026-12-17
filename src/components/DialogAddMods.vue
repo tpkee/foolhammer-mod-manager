@@ -3,7 +3,7 @@
     <div class="px-5 pt-5 pb-3 flex flex-col gap-3 border-b border-line">
       <div class="flex items-center">
         <DialogTitle class="m-0 text-lg font-semibold flex-1">
-          {{ group ? $t('dialogs.addMods.titleGroup', { name: group.name }) : $t('dialogs.addMods.titleProfile', { name: gameStore.getProfile?.name }) }}
+          {{ group ? $t('dialogs.addMods.titleGroup', { name: group.name }) : $t('dialogs.addMods.titleProfile', { name: currentGame.profile?.name }) }}
         </DialogTitle>
         <DialogClose :aria-label="$t('common.close')" class="size-8 rounded-lg grid place-items-center text-muted-2 hover:bg-hover">
           <IconMiClose class="size-4" />
@@ -55,17 +55,18 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 const display = useModDisplay()
-const { toast } = useToast()
+const { toast } = useToastStore()
+const { mutateAsync: setGroupMods } = useSetGroupMods()
 
 const query = ref('')
 const picked = ref<string[]>([])
 
 /** Set when adding to a group instead of the active profile. */
 const group = computed(() => props.groupId
-  ? gameStore.getGroups.find(g => g.id === props.groupId) ?? null
+  ? currentGame.groups.find(g => g.id === props.groupId) ?? null
   : null)
 
 const available = computed(() => {
@@ -73,7 +74,7 @@ const available = computed(() => {
     ? group.value.mods
     : draft.working.mods.map(m => m.name))
   const q = query.value.trim().toLowerCase()
-  return gameStore.getGameMods
+  return currentGame.packs
     .filter(pack => !have.has(pack.name))
     .filter(pack => !q || pack.name.toLowerCase().includes(q) || (display.customName(pack.name) ?? '').toLowerCase().includes(q))
     .toSorted((a, b) => display.title(a.name).localeCompare(display.title(b.name)))
@@ -97,15 +98,14 @@ async function add() {
   }
   isLoading.value = true
   try {
-    await useTauriInvoke('set_group_mods', {
-      gameId: gameStore.selectedGame,
+    await setGroupMods({
+      gameId: currentGame.gameId,
       groupId: group.value.id,
       mods: [
         ...group.value.mods,
         ...picked.value,
       ],
     })
-    await gameStore.fetchGame()
     open.value = false
   }
   catch (err) {

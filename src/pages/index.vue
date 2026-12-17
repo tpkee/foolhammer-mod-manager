@@ -1,6 +1,6 @@
 <template>
   <div class="p-6 flex flex-col flex-1">
-    <template v-if="gameStore.getProfile">
+    <template v-if="currentGame.profile">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="m-0 text-[22px] font-semibold tracking-[-0.01em]">
@@ -9,7 +9,7 @@
           <p class="mt-1 text-muted">
             <i18n-t keypath="mods.subtitle" scope="global">
               <template #profile>
-                <strong class="text-fg font-semibold">{{ gameStore.getProfile.name }}</strong>
+                <strong class="text-fg font-semibold">{{ currentGame.profile.name }}</strong>
               </template>
             </i18n-t>
           </p>
@@ -84,7 +84,7 @@
           ref="table"
           v-model:filters="filters"
           v-model:sorting="sorting"
-          :loading="gameStore.fetchStatus === 'pending' && !draft.totalCount"
+          :loading="currentGame.fetchStatus === 'pending' && !draft.totalCount"
           @add-mods="addingMods = true"
         />
       </div>
@@ -92,14 +92,14 @@
       <mods-edit-bar />
     </template>
 
-    <div v-else-if="gameStore.fetchStatus !== 'pending'" class="py-12 px-6 border border-dashed border-line-3 rounded-[14px] text-center text-muted">
+    <div v-else-if="currentGame.fetchStatus !== 'pending'" class="py-12 px-6 border border-dashed border-line-3 rounded-[14px] text-center text-muted">
       <p class="m-0 mb-1.5 text-fg font-semibold">
-        {{ gameStore.selectedGame ? $t('mods.empty.noProfileTitle') : $t('mods.empty.noGameTitle') }}
+        {{ $t('mods.empty.noProfileTitle') }}
       </p>
       <p class="m-0 mb-3.5">
-        {{ gameStore.selectedGame ? $t('mods.empty.noProfileText') : $t('mods.empty.noGameText') }}
+        {{ $t('mods.empty.noProfileText') }}
       </p>
-      <app-button v-if="gameStore.selectedGame" variant="secondary" @click="creating = true">
+      <app-button variant="secondary" @click="creating = true">
         {{ $t('profiles.new') }}
       </app-button>
     </div>
@@ -112,10 +112,10 @@
 
 <script setup lang="ts">
 import type { SortingState } from '@tanstack/vue-table'
-import type { ModFilters } from '~/components/TableMods.vue'
+import type { ModFilters } from '~/components/mods/TableMods.vue'
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 
 const addingMods = ref(false)
@@ -139,7 +139,7 @@ const sorting = ref<SortingState>([
 const showAllLinked = ref(false)
 
 const linked = computed(() => draft.working.groups.flatMap((id) => {
-  const group = gameStore.getGroups.find(g => g.id === id)
+  const group = currentGame.groups.find(g => g.id === id)
   return group
     ? [group]
     : []

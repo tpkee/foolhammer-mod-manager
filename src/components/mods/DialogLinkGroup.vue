@@ -1,7 +1,7 @@
 <template>
   <app-modal
     v-model:open="open"
-    :title="$t('dialogs.linkGroup.title', { name: gameStore.getProfile?.name ?? '' })"
+    :title="$t('dialogs.linkGroup.title', { name: currentGame.profile?.name ?? '' })"
     :description="$t('dialogs.linkGroup.description')"
   >
     <div class="flex flex-col gap-1.5">
@@ -19,7 +19,7 @@
         <span class="text-[13px] text-accent-fg">{{ $t('dialogs.linkGroup.link') }}</span>
       </button>
       <p v-if="!options.length" class="m-0 text-[13px] text-muted-2">
-        {{ gameStore.getGroups.length ? $t('dialogs.linkGroup.allLinked') : $t('groups.empty.title') }}
+        {{ currentGame.groups.length ? $t('dialogs.linkGroup.allLinked') : $t('groups.empty.title') }}
       </p>
       <button
         type="button"
@@ -42,12 +42,12 @@
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 
 const options = computed(() => {
   const have = new Set(draft.working.mods.map(m => m.name))
-  return gameStore.getGroups
+  return currentGame.groups
     .filter(g => !draft.working.groups.includes(g.id))
     .map((g) => {
       const adds = g.mods.filter(name => !have.has(name)).length

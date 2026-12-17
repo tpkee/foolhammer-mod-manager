@@ -17,21 +17,21 @@
         <DropdownMenuTrigger
           class="group relative isolate overflow-hidden w-full flex items-center gap-2.5 border border-line-2 rounded-[10px] bg-transparent text-left hover:bg-hover data-[state=open]:bg-hover"
           :class="collapsed ? 'p-1 justify-center' : 'p-2'"
-          :aria-label="collapsed ? $t('nav.gameLabel', { name: getGameName(gameStore.selectedGame) }) : undefined"
+          :aria-label="collapsed ? $t('nav.gameLabel', { name: getGameName(currentGame.gameId) }) : undefined"
         >
-          <template v-if="gameImage && !collapsed">
+          <template v-if="coverImage && !collapsed">
             <img
-              :src="gameImage"
+              :src="coverImage"
               alt=""
               aria-hidden="true"
               class="absolute inset-0 -z-10 size-full object-cover scale-150 blur-xl saturate-150 opacity-55 transition-opacity duration-300 group-hover:opacity-75 group-data-[state=open]:opacity-75"
             >
             <span aria-hidden="true" class="absolute inset-0 -z-10 bg-linear-to-r from-rail/30 via-rail/70 to-rail/90" />
           </template>
-          <game-chip :game-id="gameStore.selectedGame" class="size-9 shrink-0" />
+          <game-chip :game-id="currentGame.gameId" class="size-9 shrink-0" />
           <template v-if="!collapsed">
             <span class="flex-1 min-w-0 [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">
-              <span class="block font-semibold truncate">{{ getGameName(gameStore.selectedGame) }}</span>
+              <span class="block font-semibold truncate">{{ getGameName(currentGame.gameId) }}</span>
               <span class="block text-xs text-muted-2">{{ $t('nav.series') }}</span>
             </span>
             <IconMiChevronDown class="size-4 text-muted-2" />
@@ -47,10 +47,10 @@
               v-for="game in games"
               :key="game"
               class="flex items-center gap-2 px-2.5 py-2 rounded-lg outline-none cursor-pointer data-highlighted:bg-hover"
-              @select="gameStore.setGameId(game)"
+              @select="currentGame.setGameId(game)"
             >
               <span class="flex-1">{{ getGameName(game) }}</span>
-              <span v-if="settingsStore.settings?.defaultGame === game" class="text-xs text-accent-fg">{{ $t('profiles.default') }}</span>
+              <span v-if="settings?.defaultGame === game" class="text-xs text-accent-fg">{{ $t('profiles.default') }}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenuPortal>
@@ -135,15 +135,13 @@ defineProps<{
   games: string[]
 }>()
 
-const gameStore = useGameStore()
-const settingsStore = useSettingsStore()
+const currentGame = useCurrentGameStore()
+const { data: settings } = useSettings()
 const tour = useTourStore()
 const route = useRoute()
 const { t } = useI18n()
 
-const gameImage = computed(() => gameStore.selectedGame
-  ? useGameImage(gameStore.selectedGame)
-  : null)
+const coverImage = computed(() => gameImage(currentGame.gameId))
 const collapsed = useLocalStorage('nav-collapsed', false)
 
 const links = computed(() => [
@@ -157,13 +155,13 @@ const links = computed(() => [
     to: '/profiles',
     label: t('profiles.title'),
     icon: IconMiUsers,
-    count: gameStore.getProfiles.length,
+    count: currentGame.profiles.length,
   },
   {
     to: '/groups',
     label: t('groups.title'),
     icon: IconMiLayers,
-    count: gameStore.getGroups.length,
+    count: currentGame.groups.length,
   },
   {
     to: '/settings',
@@ -173,9 +171,7 @@ const links = computed(() => [
   },
 ])
 
-function getGameName(gameId: Nullable<string>) {
-  return gameId
-    ? t(`games.${gameId}`)
-    : t('nav.noGame')
+function getGameName(gameId: string) {
+  return t(`games.${gameId}`)
 }
 </script>

@@ -1,5 +1,5 @@
 <template>
-  <table-row
+  <app-table-row
     ref="root"
     :row="row"
     role="row"
@@ -80,19 +80,19 @@
         <app-options :options="options" :label="$t('common.actionsFor', { name: title })" />
       </div>
     </template>
-  </table-row>
+  </app-table-row>
 </template>
 
 <script lang="ts" setup>
 import type { ComponentPublicInstance } from 'vue'
 import type { AppOption } from '~/components/app/AppOptions.vue'
-import type { ModResponseDto } from '~/types/dto'
+import type { Mod } from '~/types/mods'
 import type { AppRow } from '~/utils/table'
 import { useSortable } from '@dnd-kit/vue/sortable'
 import { openUrl } from '@tauri-apps/plugin-opener'
 
 const props = defineProps<{
-  row: AppRow<ModResponseDto>
+  row: AppRow<Mod>
   index: number
   position: number
   canReorder: boolean
@@ -105,10 +105,11 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
+const { mutateAsync: renameMod } = useRenameMod()
 const draft = useDraftStore()
 const display = useModDisplay()
-const { toast } = useToast()
+const { toast } = useToastStore()
 
 const refRoot = useTemplateRef<ComponentPublicInstance>('root')
 const refHandle = useTemplateRef('handle')
@@ -181,8 +182,7 @@ function onKeyDown(event: KeyboardEvent) {
 
 async function resetName() {
   try {
-    await useTauriInvoke('rename_mod', { gameId: gameStore.selectedGame, name: mod.value.name, customName: null })
-    await gameStore.fetchGame()
+    await renameMod({ gameId: currentGame.gameId, name: mod.value.name, customName: null })
   }
   catch (error) {
     console.error('Failed to reset the mod name:', error)

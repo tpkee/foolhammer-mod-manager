@@ -40,7 +40,7 @@
             {{ $t('groups.linkedProfiles') }} <span class="text-muted-2">{{ $t('common.optional') }}</span>
           </span>
           <app-checkbox
-            v-for="profile in gameStore.getProfiles"
+            v-for="profile in currentGame.profiles"
             :key="profile.id"
             v-model="pickedProfiles"
             :value="profile.id"
@@ -75,9 +75,10 @@
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const display = useModDisplay()
-const { toast } = useToast()
+const { toast } = useToastStore()
+const { mutateAsync: createGroup } = useCreateGroup()
 
 const name = ref('')
 const touched = ref(false)
@@ -86,11 +87,16 @@ const pickedMods = ref<string[]>([])
 const pickedProfiles = ref<string[]>([])
 const isLoading = ref(false)
 
-const nameError = computed(() => groupNameError(name.value, gameStore.getGroups))
+const nameError = computed(() => {
+  const key = groupNameError(name.value, currentGame.groups)
+  return key
+    ? t(key)
+    : ''
+})
 
 const mods = computed(() => {
   const q = query.value.trim().toLowerCase()
-  return gameStore.getGameMods
+  return currentGame.packs
     .map(pack => ({
       name: pack.name,
       title: display.title(pack.name),
@@ -111,18 +117,18 @@ watch(open, (open) => {
 
 async function submit() {
   touched.value = true
-  const gameId = gameStore.selectedGame
-  if (nameError.value || !gameId)
+  const gameId = currentGame.gameId
+  if (nameError.value)
     return
   const groupName = name.value.trim()
   isLoading.value = true
   try {
-    const groupId = await useTauriInvoke<string>('create_group', {
-      payload: { gameId, name: groupName, mods: pickedMods.value },
+    const groupId = await createGroup({
+      gameId,
+      name: groupName,
+      mods: pickedMods.value,
+      profiles: pickedProfiles.value,
     })
-    for (const profileId of pickedProfiles.value)
-      await useTauriInvoke('add_group_profile', { gameId, groupId, profileId })
-    await gameStore.fetchGame()
     open.value = false
     await navigateTo({
       path: '/groups',

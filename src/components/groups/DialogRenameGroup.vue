@@ -23,14 +23,20 @@ const props = defineProps<{ groupId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
-const { toast } = useToast()
+const currentGame = useCurrentGameStore()
+const { toast } = useToastStore()
+const { mutateAsync: renameGroup } = useRenameGroup()
 
 const name = ref('')
 const isLoading = ref(false)
 
-const group = computed(() => gameStore.getGroups.find(g => g.id === props.groupId) ?? null)
-const nameError = computed(() => groupNameError(name.value, gameStore.getGroups, group.value?.id))
+const group = computed(() => currentGame.groups.find(g => g.id === props.groupId) ?? null)
+const nameError = computed(() => {
+  const key = groupNameError(name.value, currentGame.groups, group.value?.id)
+  return key
+    ? t(key)
+    : ''
+})
 
 watch(open, (open) => {
   if (open)
@@ -47,8 +53,7 @@ async function submit() {
   }
   isLoading.value = true
   try {
-    await useTauriInvoke('rename_group', { gameId: gameStore.selectedGame, groupId: group.value.id, newName })
-    await gameStore.fetchGame()
+    await renameGroup({ gameId: currentGame.gameId, groupId: group.value.id, name: newName })
     open.value = false
     toast(t('toasts.renamed', { name: newName }))
   }

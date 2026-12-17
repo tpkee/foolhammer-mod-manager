@@ -31,22 +31,21 @@
 </template>
 
 <script lang="ts" setup>
-import { ProfileResponseSchema } from '~/schemas'
-
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
-const { toast } = useToast()
+const { toast } = useToastStore()
+const readProfile = useProfileReader()
 
 const picked = ref<string[]>([])
 
-const current = computed(() => gameStore.getProfile)
+const current = computed(() => currentGame.profile)
 
 const options = computed(() => {
   const have = new Set(draft.working.mods.map(m => m.name))
-  return gameStore.getProfiles
+  return currentGame.profiles
     .filter(p => p.id !== current.value?.id)
     .map((p) => {
       const added = p.mods.filter(name => !have.has(name)).length
@@ -67,15 +66,15 @@ watch(open, (open) => {
 
 /** Adds the picked profiles' mods, in their load order, to the draft. */
 async function submit() {
-  const ids = gameStore.getProfiles
+  const gameId = currentGame.gameId
+  const ids = currentGame.profiles
     .map(p => p.id)
     .filter(id => picked.value.includes(id))
   try {
-    const profiles = await Promise.all(ids.map(async profileId =>
-      ProfileResponseSchema.parse(await useTauriInvoke('get_profile', { profileId }))))
+    const profiles = await Promise.all(ids.map(profileId => readProfile(gameId, profileId)))
     const names: string[] = []
     for (const profile of profiles) {
-      for (const mod of profile.mods.toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+      for (const mod of profile.mods) {
         if (!names.includes(mod.name))
           names.push(mod.name)
       }

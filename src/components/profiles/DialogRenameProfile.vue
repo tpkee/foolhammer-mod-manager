@@ -23,14 +23,20 @@ const props = defineProps<{ profileId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
-const { toast } = useToast()
+const currentGame = useCurrentGameStore()
+const { toast } = useToastStore()
+const { mutateAsync: renameProfile } = useRenameProfile()
 
 const name = ref('')
 const isLoading = ref(false)
 
-const target = computed(() => gameStore.getProfiles.find(p => p.id === props.profileId) ?? null)
-const nameError = computed(() => profileNameError(name.value, gameStore.getProfiles, target.value?.id))
+const target = computed(() => currentGame.profiles.find(p => p.id === props.profileId) ?? null)
+const nameError = computed(() => {
+  const key = profileNameError(name.value, currentGame.profiles, target.value?.id)
+  return key
+    ? t(key)
+    : ''
+})
 
 watch(open, (open) => {
   if (open)
@@ -44,8 +50,7 @@ async function submit() {
   const newName = name.value.trim()
   isLoading.value = true
   try {
-    await useTauriInvoke('rename_profile', { gameId: gameStore.selectedGame, profileId: profile.id, newName })
-    await gameStore.fetchGame()
+    await renameProfile({ gameId: currentGame.gameId, profileId: profile.id, name: newName })
     open.value = false
     toast(t('toasts.renamed', { name: newName }))
   }

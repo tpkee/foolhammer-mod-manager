@@ -7,7 +7,7 @@
       :get-row-id="getRowId"
     >
       <app-table-column id="load" header="#" sort-fn="basic" sortable width="71px">
-        <template #default="{ row }: { row: ModResponseDto }">
+        <template #default="{ row }: { row: Mod }">
           {{ (draft.positions.get(row.name) ?? 0) + 1 }}
         </template>
       </app-table-column>
@@ -248,7 +248,7 @@
 <script lang="ts" setup>
 import type { DragEndEvent } from '@dnd-kit/vue'
 import type { SortFn, SortingState } from '@tanstack/vue-table'
-import type { ModResponseDto } from '~/types/dto'
+import type { Mod } from '~/types/mods'
 import type { AppTableFeatures } from '~/utils/table'
 import { arrayMove } from '@dnd-kit/helpers'
 import { DragDropProvider } from '@dnd-kit/vue'
@@ -290,7 +290,7 @@ const SPACE_PATTERN = / /g
 const { t } = useI18n()
 
 // Stores
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 const display = useModDisplay()
 
@@ -316,7 +316,7 @@ const sourceOptions = computed(() => [
 const allOn = computed(() => draft.totalCount > 0 && draft.working.mods.every(mod => mod.enabled || !mod.canEnable))
 
 /** Groups linked to the profile being edited; others don't affect it. */
-const linkedGroups = computed(() => gameStore.getGroups.filter(group => draft.working.groups.includes(group.id)))
+const linkedGroups = computed(() => currentGame.groups.filter(group => draft.working.groups.includes(group.id)))
 
 const getModGroups = computed(() => {
   const map = new Map<string, { id: string, name: string }[]>()
@@ -381,7 +381,7 @@ const groupLabel = computed(() => {
     return t('mods.filters.groupCount', ids.length)
   return ids[0] === 'none'
     ? t('mods.filters.noGroup')
-    : gameStore.getGroups.find(g => g.id === ids[0])?.name ?? t('mods.filters.groupCount', 1)
+    : currentGame.groups.find(g => g.id === ids[0])?.name ?? t('mods.filters.groupCount', 1)
 })
 
 const hasDateFilter = computed(() => !!(filters.value.dateFrom || filters.value.dateTo))
@@ -445,7 +445,7 @@ const canReorder = computed(() => {
 })
 
 // Functions
-function getRowId(mod: ModResponseDto) {
+function getRowId(mod: Mod) {
   return mod.name
 }
 
@@ -480,7 +480,7 @@ function toDay(value: Nullable<string>) {
 }
 
 // Column comparators (ascending; TanStack reverses for desc)
-type ModSortFn = SortFn<AppTableFeatures, ModResponseDto>
+type ModSortFn = SortFn<AppTableFeatures, Mod>
 
 const sortByName: ModSortFn = (a, b) => display.showFileNames.value
   ? compareModNames(a.original.name, b.original.name)

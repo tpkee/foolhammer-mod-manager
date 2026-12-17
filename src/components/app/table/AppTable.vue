@@ -12,14 +12,14 @@
         >
       </colgroup>
 
-      <table-head :table="table">
+      <app-table-head :table="table">
         <template v-if="$slots.filters" #filters>
           <slot name="filters" />
         </template>
-      </table-head>
+      </app-table-head>
 
       <transition mode="out-in">
-        <table-skeleton
+        <app-table-skeleton
           v-if="loading"
           key="skeleton"
           :columns="visibleColumns"
@@ -28,7 +28,7 @@
         <tbody v-else key="rows">
           <template v-for="(row, index) in rows" :key="row.id">
             <slot name="row" :row="row" :index="index">
-              <table-row :row="row" />
+              <app-table-row :row="row" />
             </slot>
           </template>
           <tr v-if="!rows.length">

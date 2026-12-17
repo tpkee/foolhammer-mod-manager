@@ -123,96 +123,18 @@
             {{ $t('groups.subtitle') }}
           </p>
         </div>
-        <app-button :disabled="!gameStore.selectedGame" @click="creating = true">
+        <app-button @click="creating = true">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
           {{ $t('groups.new') }}
         </app-button>
       </div>
 
-      <app-table
-        v-model:sorting="sorting"
-        v-model:global-filter="query"
-        :data="rows"
-        :loading="isLoading && !rows.length"
-        :get-row-id="row => row.id"
-      >
-        <app-table-column id="search" hidden searchable>
-          <template #default="{ row }: { row: GroupRow }">
-            {{ row.name }}
-          </template>
-        </app-table-column>
-
-        <app-table-column id="name" :header="$t('groups.columns.name')" :sort-fn="sortByName" sortable :span="5">
-          <template #default="{ row }: { row: GroupRow }">
-            <button type="button" class="max-w-full py-1 text-left font-medium truncate">
-              {{ row.name }}
-            </button>
-          </template>
-        </app-table-column>
-
-        <app-table-column id="mods" :header="$t('groups.columns.mods')" :sort-fn="sortByMods" sortable :span="2" cell-class="text-[13px] text-fg-2">
-          <template #default="{ row }: { row: GroupRow }">
-            {{ $t('mods.modCount', row.mods) }}
-          </template>
-        </app-table-column>
-
-        <app-table-column id="profiles" :header="$t('groups.linkedProfiles')" :sort-fn="sortByProfiles" sortable :span="4" cell-class="text-[13px] text-muted">
-          <template #default="{ row }: { row: GroupRow }">
-            <span class="block truncate">{{ row.profiles.length ? row.profiles.join(', ') : '—' }}</span>
-          </template>
-        </app-table-column>
-
-        <app-table-column id="actions" width="49px" cell-class="text-right">
-          <template #default="{ row }: { row: GroupRow }">
-            <div class="inline-flex" @click.stop>
-              <app-options :label="$t('common.actionsFor', { name: row.name })" :options="menuFor(row)" align="end" />
-            </div>
-          </template>
-        </app-table-column>
-
-        <!-- Whole row opens the group; the name button bubbles here for keyboard users -->
-        <template #row="{ row }">
-          <table-row :row="row" class="cursor-pointer" @click="openGroup(row.original.id)" />
-        </template>
-
-        <template #filters>
-          <th class="py-1.5 px-[5px] pl-3.5 font-normal">
-            <label class="flex items-center gap-1.5 px-2 border border-field rounded-[7px] bg-bg focus-within:border-accent">
-              <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A93A1" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <span class="sr-only">{{ $t('groups.filterLabel') }}</span>
-              <input
-                v-model="query"
-                type="search"
-                :placeholder="$t('common.filterByName')"
-                class="flex-1 min-w-0 bg-transparent border-0 py-[5px] text-xs text-fg outline-none placeholder:text-faint"
-              >
-            </label>
-          </th>
-          <th v-for="i in 3" :key="i" class="px-[5px] last:pr-3.5" />
-        </template>
-
-        <template #empty>
-          <template v-if="!gameStore.selectedGame">
-            {{ $t('groups.empty.noGame') }}
-          </template>
-          <template v-else-if="gameStore.fetchStatus === 'error'">
-            <p class="m-0 mb-3">
-              {{ $t('groups.empty.loadError') }}
-            </p>
-            <app-button variant="secondary" size="sm" @click="retry">
-              {{ $t('common.tryAgain') }}
-            </app-button>
-          </template>
-          <template v-else>
-            <p class="m-0 mb-3">
-              {{ gameStore.getGroups.length ? $t('groups.empty.noMatch') : $t('groups.empty.title') }}
-            </p>
-            <app-button v-if="!gameStore.getGroups.length" variant="secondary" size="sm" @click="creating = true">
-              {{ $t('groups.new') }}
-            </app-button>
-          </template>
-        </template>
-      </app-table>
+      <table-groups
+        @create="creating = true"
+        @rename="id => openDialog(id, 'renaming')"
+        @add-mods="id => openDialog(id, 'addingMods')"
+        @delete="id => openDialog(id, 'deleting')"
+      />
     </div>
 
     <dialog-new-group v-model:open="creating" />
@@ -224,15 +146,7 @@
 
 <script setup lang="ts">
 import type { SortFn, SortingState } from '@tanstack/vue-table'
-import type { AppOption } from '~/components/app/AppOptions.vue'
 import type { AppTableFeatures } from '~/utils/table'
-
-interface GroupRow {
-  id: string
-  name: string
-  mods: number
-  profiles: string[]
-}
 
 interface GroupModRow {
   name: string
@@ -241,9 +155,9 @@ interface GroupModRow {
 }
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const display = useModDisplay()
-const { toast } = useToast()
+const { toast } = useToastStore()
 const route = useRoute()
 
 // Dialogs; all but "new" act on `targetId`
@@ -253,85 +167,36 @@ const renaming = ref(false)
 const deleting = ref(false)
 const addingMods = ref(false)
 
-function openDialog(groupId: string, dialog: Ref<boolean>) {
+const dialogs = { renaming, deleting, addingMods }
+
+function openDialog(groupId: string, dialog: keyof typeof dialogs) {
   targetId.value = groupId
-  dialog.value = true
+  dialogs[dialog].value = true
 }
 
-const isLoading = computed(() => !!gameStore.selectedGame && gameStore.fetchStatus === 'pending')
-
-function retry() {
-  gameStore.fetchGame().catch(() => toast(t('toasts.gameLoadError')))
-}
-
-// List
-const sorting = ref<SortingState>([
-  { id: 'name', desc: false },
-])
-const query = ref('')
-
-const rows = computed<GroupRow[]>(() => gameStore.getGroups.map(group => ({
-  id: group.id,
-  name: group.name,
-  mods: group.mods.length,
-  profiles: gameStore.getProfiles
-    .filter(p => p.groups.includes(group.id))
-    .map(p => p.name),
-})))
-
-type GroupSortFn = SortFn<AppTableFeatures, GroupRow>
-const sortByName: GroupSortFn = (a, b) => a.original.name.localeCompare(b.original.name)
-const sortByMods: GroupSortFn = (a, b) => a.original.mods - b.original.mods
-const sortByProfiles: GroupSortFn = (a, b) => a.original.profiles.length - b.original.profiles.length
-
-function openGroup(groupId: string) {
-  navigateTo({
-    path: '/groups',
-    query: { group: groupId },
-  })
-}
-
-function menuFor(row: GroupRow): AppOption[] {
-  return [
-    {
-      label: t('groups.menu.open'),
-      callback: () => openGroup(row.id),
-    },
-    {
-      label: t('common.renameEllipsis'),
-      callback: () => openDialog(row.id, renaming),
-    },
-    {
-      label: t('groups.menu.addMods'),
-      callback: () => openDialog(row.id, addingMods),
-    },
-    { separator: true, label: '' },
-    {
-      label: t('common.deleteEllipsis'),
-      danger: true,
-      callback: () => openDialog(row.id, deleting),
-    },
-  ]
-}
+const isLoading = computed(() => currentGame.fetchStatus === 'pending')
 
 // Detail (`?group=<id>`; an unknown id falls back to the list)
 const requestedId = computed(() => typeof route.query.group === 'string'
   ? route.query.group
   : null)
-const selected = computed(() => gameStore.getGroups.find(g => g.id === requestedId.value) ?? null)
+const selected = computed(() => currentGame.groups.find(g => g.id === requestedId.value) ?? null)
+
+const { mutateAsync: setGroupMods } = useSetGroupMods()
+const { mutateAsync: addGroupProfile } = useAddGroupProfile()
+const { mutateAsync: removeGroupProfile } = useRemoveGroupProfile()
 
 // Edits apply right away; `isBusy` blocks new ones until the game is refetched
 const isBusy = ref(false)
 
-async function applyEdit(command: string, args: Record<string, unknown>, failure: string) {
-  const gameId = gameStore.selectedGame
+async function applyEdit(edit: (ids: { gameId: string, groupId: string }) => Promise<unknown>, failure: string) {
+  const gameId = currentGame.gameId
   const groupId = selected.value?.id
-  if (!gameId || !groupId || isBusy.value)
+  if (!groupId || isBusy.value)
     return
   isBusy.value = true
   try {
-    await useTauriInvoke(command, { gameId, groupId, ...args })
-    await gameStore.fetchGame()
+    await edit({ gameId, groupId })
   }
   catch (error) {
     console.error(failure, error)
@@ -344,14 +209,14 @@ async function applyEdit(command: string, args: Record<string, unknown>, failure
 
 function removeMod(name: string) {
   const mods = selected.value?.mods.filter(m => m !== name) ?? []
-  return applyEdit('set_group_mods', { mods }, t('groups.errors.removeMod'))
+  return applyEdit(ids => setGroupMods({ ...ids, mods }), t('groups.errors.removeMod'))
 }
 
 /** Linking adds the group's mods to the profile; unlinking removes the ones only there because of it. */
 function setLinked(profileId: string, on: boolean) {
   return on
-    ? applyEdit('add_group_profile', { profileId }, t('groups.errors.link'))
-    : applyEdit('remove_group_profile', { profileId }, t('groups.errors.unlink'))
+    ? applyEdit(ids => addGroupProfile({ ...ids, profileId }), t('groups.errors.link'))
+    : applyEdit(ids => removeGroupProfile({ ...ids, profileId }), t('groups.errors.unlink'))
 }
 
 const modSorting = ref<SortingState>([
@@ -359,7 +224,7 @@ const modSorting = ref<SortingState>([
 ])
 
 const groupMods = computed<GroupModRow[]>(() => (selected.value?.mods ?? []).map((name) => {
-  const pack = gameStore.getGameMods.find(p => p.name === name)
+  const pack = currentGame.packs.find(p => p.name === name)
   return {
     name,
     title: display.title(name),
@@ -375,7 +240,7 @@ const linkedProfiles = computed(() => {
   const group = selected.value
   if (!group)
     return []
-  return gameStore.getProfiles.map((profile) => {
+  return currentGame.profiles.map((profile) => {
     const on = profile.groups.includes(group.id)
     const adds = group.mods.filter(name => !profile.mods.includes(name)).length
     return {

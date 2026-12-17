@@ -20,20 +20,20 @@ const props = defineProps<{ groupId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
-const { toast } = useToast()
+const currentGame = useCurrentGameStore()
+const { toast } = useToastStore()
+const { mutateAsync: deleteGroup } = useDeleteGroup()
 
 const isLoading = ref(false)
 
-const group = computed(() => gameStore.getGroups.find(g => g.id === props.groupId))
+const group = computed(() => currentGame.groups.find(g => g.id === props.groupId))
 
 async function submit() {
   if (!group.value)
     return
   isLoading.value = true
   try {
-    await useTauriInvoke('delete_group', { gameId: gameStore.selectedGame, groupId: group.value.id })
-    await gameStore.fetchGame()
+    await deleteGroup({ gameId: currentGame.gameId, groupId: group.value.id })
     open.value = false
     await navigateTo('/groups')
     toast(t('dialogs.deleteGroup.success'))

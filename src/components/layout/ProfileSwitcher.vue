@@ -27,7 +27,7 @@
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="current.id" @update:model-value="switchTo(String($event))">
           <DropdownMenuRadioItem
-            v-for="profile in gameStore.getProfiles"
+            v-for="profile in currentGame.profiles"
             :key="profile.id"
             :value="profile.id"
             class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg outline-none cursor-pointer data-highlighted:bg-hover data-[state=checked]:bg-accent-sel"
@@ -77,10 +77,10 @@
 </template>
 
 <script lang="ts" setup>
-import type { ProfileSummaryDto } from '~/types/dto'
+import type { ProfileSummary } from '~/types/games'
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 const { pendingSwitch, switchTo, duplicate, setDefault } = useProfileActions()
 
@@ -91,14 +91,14 @@ const deleting = ref(false)
 
 const itemClass = 'px-2.5 py-2 rounded-lg outline-none cursor-pointer data-highlighted:bg-hover data-disabled:opacity-45 data-disabled:cursor-not-allowed'
 
-const current = computed(() => gameStore.getProfile)
-const onlyOne = computed(() => gameStore.getProfiles.length < 2)
+const current = computed(() => currentGame.profile)
+const onlyOne = computed(() => currentGame.profiles.length < 2)
 
 function isDefault(profileId: string) {
-  return gameStore.currentGame?.defaultProfile === profileId
+  return currentGame.game?.defaultProfile === profileId
 }
 
-function profileMeta(profile: ProfileSummaryDto) {
+function profileMeta(profile: ProfileSummary) {
   const isCurrent = profile.id === current.value?.id
   const manual = isCurrent
     ? !draft.isAuto

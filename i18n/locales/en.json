@@ -35,9 +35,7 @@
     "customLoadOrder": "Custom load order",
     "empty": {
       "noProfileTitle": "No profile yet",
-      "noGameTitle": "No game selected",
-      "noProfileText": "Create a profile to choose which mods load.",
-      "noGameText": "Pick a game in the sidebar, or check its folders in Settings."
+      "noProfileText": "Create a profile to choose which mods load."
     },
     "orderHint": {
       "auto": "Sorted by file name, the same way the game loads them. Mods higher up load first.",
@@ -110,7 +108,6 @@
     },
     "filterLabel": "Filter profiles by name",
     "empty": {
-      "noGame": "Pick a game to see its profiles.",
       "loadError": "Couldn’t load the profiles.",
       "noMatch": "No profiles match this filter.",
       "title": "No profiles yet",
@@ -151,7 +148,6 @@
     "noProfiles": "No profiles yet.",
     "filterLabel": "Filter groups by name",
     "empty": {
-      "noGame": "Pick a game to see its groups.",
       "loadError": "Couldn’t load the groups.",
       "noMatch": "No groups match this filter.",
       "title": "No groups yet."
@@ -213,8 +209,7 @@
     "gameLabel": "Game: {name}",
     "series": "Total War",
     "expand": "Expand sidebar",
-    "collapse": "Collapse sidebar",
-    "noGame": "No game"
+    "collapse": "Collapse sidebar"
   },
   "topBar": {
     "modsOn": "{enabled} of {total} mods on"

@@ -41,9 +41,9 @@
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const { createProfile } = useProfileActions()
-const { toast } = useToast()
+const { toast } = useToastStore()
 
 const name = ref('')
 const touched = ref(false)
@@ -51,7 +51,12 @@ const copyFrom = ref<Nullable<string>>(null)
 const makeDefault = ref(false)
 const isLoading = ref(false)
 
-const nameError = computed(() => profileNameError(name.value, gameStore.getProfiles))
+const nameError = computed(() => {
+  const key = profileNameError(name.value, currentGame.profiles)
+  return key
+    ? t(key)
+    : ''
+})
 const error = computed(() => touched.value || name.value
   ? nameError.value
   : '')
@@ -62,7 +67,7 @@ const copyOptions = computed(() => [
     label: t('dialogs.newProfile.empty'),
     meta: '',
   },
-  ...gameStore.getProfiles.map(p => ({
+  ...currentGame.profiles.map(p => ({
     id: p.id,
     label: t('dialogs.newProfile.copyOf', { name: p.name }),
     meta: t('mods.modCount', p.mods.length),
@@ -75,7 +80,7 @@ watch(open, (open) => {
   name.value = ''
   touched.value = false
   copyFrom.value = null
-  makeDefault.value = gameStore.getProfiles.length === 0
+  makeDefault.value = currentGame.profiles.length === 0
 })
 
 async function submit() {

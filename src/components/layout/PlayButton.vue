@@ -29,7 +29,7 @@
               {{ $t('playButton.continueTitle') }}
             </p>
             <p class="mx-2 mb-2.5 text-xs text-muted-2">
-              {{ $t('playButton.continueText', { name: gameStore.getProfile?.name }) }}
+              {{ $t('playButton.continueText', { name: currentGame.profile?.name }) }}
             </p>
             <app-input v-model="saveQuery" type="search" :label="$t('playButton.searchSaves')" sr-only-label :placeholder="$t('playButton.searchSaves')" class="mb-1.5" />
             <div class="max-h-80 overflow-y-auto">
@@ -48,7 +48,7 @@
                 <span v-if="save.name === latest" class="text-[11px] text-accent-soft">{{ $t('playButton.latest') }}</span>
               </button>
               <p v-if="!saves.length" class="m-2 text-[13px] text-muted-2">
-                {{ gameStore.getSaves.length ? $t('playButton.noSavesMatch') : $t('playButton.noSaves') }}
+                {{ currentGame.saves.length ? $t('playButton.noSavesMatch') : $t('playButton.noSaves') }}
               </p>
             </div>
           </PopoverContent>
@@ -81,21 +81,19 @@
 </template>
 
 <script lang="ts" setup>
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 const runner = useRunnerStore()
 const { t } = useI18n()
-const { toast } = useToast()
+const { toast } = useToastStore()
 
 const menuOpen = ref(false)
 const saveQuery = ref('')
 
-const canPlay = computed(() => !!gameStore.selectedGame && !!gameStore.getProfile)
-const gameName = computed(() => gameStore.selectedGame
-  ? t(`games.${gameStore.selectedGame}`)
-  : '')
+const canPlay = computed(() => !!currentGame.profile)
+const gameName = computed(() => t(`games.${currentGame.gameId}`))
 
-const sortedSaves = computed(() => gameStore.getSaves.toSorted((a, b) =>
+const sortedSaves = computed(() => currentGame.saves.toSorted((a, b) =>
   timeOf(b.lastAccessed ?? b.lastUpdated) - timeOf(a.lastAccessed ?? a.lastUpdated)))
 
 const latest = computed(() => sortedSaves.value[0]?.name)
@@ -108,9 +106,9 @@ const saves = computed(() => {
 })
 
 async function play(saveName?: string) {
-  const gameId = gameStore.selectedGame
-  const profile = gameStore.getProfile
-  if (!gameId || !profile)
+  const gameId = currentGame.gameId
+  const profile = currentGame.profile
+  if (!profile)
     return
 
   menuOpen.value = false

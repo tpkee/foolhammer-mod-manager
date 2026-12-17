@@ -20,31 +20,34 @@ const props = defineProps<{ profileId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
-const { toast } = useToast()
+const currentGame = useCurrentGameStore()
+const { toast } = useToastStore()
+const { mutateAsync: deleteProfile } = useDeleteProfile()
+const { mutateAsync: setDefaultProfile } = useSetDefaultProfile()
 
 const isLoading = ref(false)
 
-const current = computed(() => gameStore.getProfiles.find(p => p.id === props.profileId) ?? null)
+const current = computed(() => currentGame.profiles.find(p => p.id === props.profileId) ?? null)
 
 async function submit() {
   const profile = current.value
   if (!profile)
     return
-  const rest = gameStore.getProfiles.filter(p => p.id !== profile.id)
-  const wasActive = profile.id === gameStore.selectedProfile
-  const next = rest.find(p => p.id === gameStore.currentGame?.defaultProfile) ?? rest[0]
+  const rest = currentGame.profiles.filter(p => p.id !== profile.id)
+  const wasActive = profile.id === currentGame.profileId
+  const next = rest.find(p => p.id === currentGame.game?.defaultProfile) ?? rest[0]
+
+  const gameId = currentGame.gameId
 
   isLoading.value = true
   try {
-    await useTauriInvoke('delete_profile', { gameId: gameStore.selectedGame, profileId: profile.id })
+    await deleteProfile({ gameId, profileId: profile.id })
     // Keep a default: hand it to the profile we switch to (or the first one left)
-    if (gameStore.currentGame?.defaultProfile === profile.id && next)
-      await useTauriInvoke('set_default_profile', { gameId: gameStore.selectedGame, profileId: next.id })
+    if (currentGame.game?.defaultProfile === profile.id && next)
+      await setDefaultProfile({ gameId, profileId: next.id })
     // Only a deleted active profile moves the selection (and drops its unsaved edits)
     if (wasActive)
-      gameStore.setProfile(next?.id ?? null)
-    await gameStore.fetchGame()
+      currentGame.setProfile(next?.id ?? null)
     open.value = false
     toast(t('dialogs.deleteProfile.success'))
   }

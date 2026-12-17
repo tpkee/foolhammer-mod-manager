@@ -13,14 +13,14 @@
       <h2 class="m-0 text-base font-semibold">
         {{ $t('settings.steam.title') }}
       </h2>
-      <app-input v-model="steam.steamPath" :label="$t('settings.steam.folder')" :placeholder="settingsStore.settings?.detectedSteamPath ?? $t('settings.steam.notDetected')" mono @change="saveSteam">
+      <app-input v-model="steam.steamPath" :label="$t('settings.steam.folder')" :placeholder="settings?.detectedSteamPath ?? $t('settings.steam.notDetected')" mono @change="saveSteam">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(steam, 'steamPath', saveSteam)">
             {{ $t('common.browse') }}
           </app-button>
         </template>
       </app-input>
-      <app-input v-model="steam.steamLibraryPath" :label="$t('settings.steam.library')" :placeholder="settingsStore.settings?.detectedSteamLibraryPath ?? $t('settings.steam.notDetected')" mono @change="saveSteam">
+      <app-input v-model="steam.steamLibraryPath" :label="$t('settings.steam.library')" :placeholder="settings?.detectedSteamLibraryPath ?? $t('settings.steam.notDetected')" mono @change="saveSteam">
         <template #trailing>
           <app-button variant="secondary" class="!rounded-lg !py-2 !px-3 !text-fg !font-normal" @click="browse(steam, 'steamLibraryPath', saveSteam)">
             {{ $t('common.browse') }}
@@ -29,9 +29,9 @@
       </app-input>
     </section>
 
-    <section v-if="gameStore.selectedGame" class="border border-line rounded-[14px] bg-rail p-5 flex flex-col gap-3.5">
+    <section v-if="currentGame.gameId" class="border border-line rounded-[14px] bg-rail p-5 flex flex-col gap-3.5">
       <div class="flex items-center gap-3">
-        <game-chip :game-id="gameStore.selectedGame" class="size-9" />
+        <game-chip :game-id="currentGame.gameId" class="size-9" />
         <h2 class="m-0 text-base font-semibold flex-1">
           {{ gameName }}
         </h2>
@@ -110,29 +110,32 @@ interface GameForm {
   modsPath: string
 }
 
-const gameStore = useGameStore()
-const settingsStore = useSettingsStore()
+const currentGame = useCurrentGameStore()
+const { data: settings } = useSettings()
+const { mutateAsync: updateSettings } = useUpdateSettings()
+const { mutateAsync: updateGame } = useUpdateGame()
+const { mutateAsync: reopenGame } = useReopenGame()
+const { mutateAsync: saveDefaultGame } = useSetDefaultGame()
+const { mutateAsync: setInvertModNames } = useSetInvertModNames()
 const display = useModDisplay()
 const { t } = useI18n()
-const { toast } = useToast()
+const { toast } = useToastStore()
 
 const steam = ref<SteamForm>({ steamPath: '', steamLibraryPath: '' })
 const game = ref<GameForm>({ gamePath: '', savesPath: '', modsPath: '' })
 const gameError = ref('')
 
-const gameName = computed(() => gameStore.selectedGame
-  ? t(`games.${gameStore.selectedGame}`)
-  : '')
-const isDefaultGame = computed(() => settingsStore.settings?.defaultGame === gameStore.selectedGame)
+const gameName = computed(() => t(`games.${currentGame.gameId}`))
+const isDefaultGame = computed(() => settings.value?.defaultGame === currentGame.gameId)
 
-watch(() => settingsStore.settings, (settings) => {
+watch(() => settings.value, (settings) => {
   steam.value = {
     steamPath: settings?.steamPath ?? '',
     steamLibraryPath: settings?.steamLibraryPath ?? '',
   }
 }, { immediate: true })
 
-watch(() => gameStore.currentGame, (current) => {
+watch(() => currentGame.game, (current) => {
   game.value = {
     gamePath: current?.gamePath ?? '',
     savesPath: current?.savesPath ?? '',
@@ -160,14 +163,13 @@ async function browse<T extends object>(form: Ref<T> | T, field: keyof T, save: 
 
 async function saveSteam() {
   try {
-    await useTauriInvoke('update_settings', {
-      payload: {
-        steamPath: steam.value.steamPath.trim() || null,
-        steamLibraryPath: steam.value.steamLibraryPath.trim() || null,
-      },
+    await updateSettings({
+      steamPath: steam.value.steamPath.trim() || null,
+      steamLibraryPath: steam.value.steamLibraryPath.trim() || null,
     })
     // The Steam folders decide where the game and its Workshop mods are found
-    await gameStore.fetchGame({ open: true }).catch(() => {})
+    if (currentGame.gameId)
+      await reopenGame(currentGame.gameId).catch(() => {})
     toast(t('settings.toasts.steamSaved'))
   }
   catch (error) {
@@ -183,17 +185,17 @@ async function saveGame() {
     return
   }
   gameError.value = ''
+  const gameId = currentGame.gameId
 
   try {
-    await useTauriInvoke('update_game', {
-      gameId: gameStore.selectedGame,
+    await updateGame({
+      gameId,
       payload: {
         gamePath,
         savesPath: game.value.savesPath.trim() || null,
         modsPath: game.value.modsPath.trim() || gamePath,
       },
     })
-    await gameStore.fetchGame()
     toast(t('settings.toasts.gameSaved'))
   }
   catch (error) {
@@ -204,7 +206,8 @@ async function saveGame() {
 
 async function setDefaultGame() {
   try {
-    await useTauriInvoke('set_default_game', { gameId: gameStore.selectedGame })
+    if (currentGame.gameId)
+      await saveDefaultGame(currentGame.gameId)
   }
   catch (error) {
     console.error('Failed to set the default game:', error)
@@ -213,14 +216,11 @@ async function setDefaultGame() {
 }
 
 async function setShowFileNames(value: boolean) {
-  const previous = settingsStore.settings
-  settingsStore.setSettings({ ...previous, invertModNames: value })
   try {
-    await useTauriInvoke('set_invert_mod_names', { invert: value })
+    await setInvertModNames(value)
   }
   catch (error) {
     console.error('Failed to update the display setting:', error)
-    settingsStore.setSettings(previous)
   }
 }
 </script>

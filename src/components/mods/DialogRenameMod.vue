@@ -27,9 +27,10 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const display = useModDisplay()
-const { toast } = useToast()
+const { toast } = useToastStore()
+const { mutateAsync: renameMod } = useRenameMod()
 
 const name = ref('')
 const isLoading = ref(false)
@@ -44,12 +45,11 @@ watch(open, (open) => {
 async function submit() {
   isLoading.value = true
   try {
-    await useTauriInvoke('rename_mod', {
-      gameId: gameStore.selectedGame,
+    await renameMod({
+      gameId: currentGame.gameId,
       name: pack.value,
       customName: name.value.trim() || null,
     })
-    await gameStore.fetchGame()
     open.value = false
   }
   catch (err) {

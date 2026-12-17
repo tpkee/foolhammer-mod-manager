@@ -4,7 +4,7 @@
       v-for="message in messages"
       :key="message.id"
       class="px-4 py-2.5 bg-fg text-bg rounded-[10px] font-medium shadow-bar animate-fade"
-      @update:open="(open: boolean) => !open && dismiss(message.id)"
+      @update:open="(open: boolean) => !open && emit('dismiss', message.id)"
     >
       <ToastDescription>{{ message.text }}</ToastDescription>
     </ToastRoot>
@@ -14,5 +14,10 @@
 </template>
 
 <script lang="ts" setup>
-const { messages, dismiss } = useToast()
+defineProps<{
+  messages: { id: number, text: string }[]
+}>()
+const emit = defineEmits<{
+  dismiss: [id: number]
+}>()
 </script>

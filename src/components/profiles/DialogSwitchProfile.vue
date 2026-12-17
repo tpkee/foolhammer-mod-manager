@@ -23,16 +23,16 @@
 /** The profile to switch to; the dialog is open while it's set. */
 const target = defineModel<Nullable<string>>('target', { required: true })
 
-const gameStore = useGameStore()
+const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 
-const current = computed(() => gameStore.getProfile)
+const current = computed(() => currentGame.profile)
 
 function switchToTarget() {
   const id = target.value
   target.value = null
   if (id)
-    gameStore.setProfile(id)
+    currentGame.setProfile(id)
 }
 
 async function saveAndSwitch() {
