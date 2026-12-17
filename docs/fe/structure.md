@@ -10,13 +10,10 @@ src/
   layouts/                # app shell wrapping the pages
   pages/                  # one file per route; composes components
   plugins/
-    query.ts              # QueryClient and its defaults
-    backend-events.ts     # backend events → cache updates
+    query.ts              # QueryClient, mutation invalidation and backend events
   api/                    # the only layer that talks to the backend
     generated/            # generator output; never edited by hand
-    keys.ts               # query key factory
-    unwrap.ts             # command error result → thrown error
-    <resource>.ts         # models, mappers, queries and mutations of one resource
+    <resource>.ts         # queries, mutations and query keys of one resource
   components/
     app/                  # design-system primitives, no domain knowledge
     layout/               # parts of the app shell
@@ -25,7 +22,8 @@ src/
     <area>/               # stateful logic of one area
   stores/                 # client state shared across routes
   utils/                  # pure functions, no reactivity, no I/O
-  types/                  # global ambient type helpers
+    mappers/              # DTO ↔ model mappers, one file per resource
+  types/                  # models (one file per resource) and global type helpers
   assets/                 # CSS, fonts and images processed by Vite
 i18n/locales/             # one JSON file per locale
 public/                   # files served unchanged
@@ -36,11 +34,11 @@ public/                   # files served unchanged
 
 ## Rules
 
-1. Only `api/` calls backend commands. Only `plugins/backend-events.ts` listens to backend events.
+1. Only `api/` calls backend commands. Only `plugins/query.ts` listens to backend events.
 2. Backend data lives in the query cache. It is never copied into a store or a shared ref.
 3. Stores hold client state that more than one route needs. State shared within one route stays in the page: props down, events up, `provide`/`inject` past two levels.
 4. Code used by one area lives in that area's folder. It moves to the shared level when a second area needs it.
-5. Imports follow the matrix below. `types/` may be used everywhere.
+5. Imports follow the matrix below. `types/` may be used everywhere. `types/` and `utils/mappers/` import only types from `generated/`.
 
 | Row imports column → | `components` | `app` | `composables` | `stores` | `api` | `generated` | `utils` |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -62,10 +60,10 @@ public/                   # files served unchanged
 | A route | `pages/<route>.vue` |
 | A backend read | Query in `api/<resource>.ts` |
 | A backend command that changes state or has side effects | Mutation in `api/<resource>.ts` |
-| A domain type | Model in `api/<resource>.ts` |
-| A DTO the UI needs in another shape | Model and `to<Model>` mapper in `api/<resource>.ts` |
-| A reaction to a backend event | `plugins/backend-events.ts` |
-| A query key | `api/keys.ts` |
+| A domain type | Model in `types/<resource>.ts` |
+| A DTO the UI needs in another shape | Model in `types/<resource>.ts`, `to<Model>` mapper in `utils/mappers/<resource>.ts` |
+| A reaction to a backend event | `plugins/query.ts` |
+| A query key | `<resource>Keys` at the bottom of `api/<resource>.ts` |
 | A dialog | `components/<area>/Dialog<Name>.vue`, built on the modal primitive |
 | A button, input, modal or other primitive | `components/app/App<Name>.vue` |
 | A component shared by several areas | `components/<Name>.vue` |
