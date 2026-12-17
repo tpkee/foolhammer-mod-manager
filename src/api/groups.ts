@@ -66,8 +66,8 @@ export function useAddGroupProfile() {
 
 export function useRemoveGroupProfile() {
   return useMutation({
-    mutationFn: (input: { gameId: string, groupId: string, profileId: string }) =>
-      commands.removeGroupProfile(input.groupId, input.profileId),
+    mutationFn: (input: { gameId: string, groupId: string, profileId: string, keepMods: boolean }) =>
+      commands.removeGroupProfile(input.groupId, input.profileId, input.keepMods),
     meta: { invalidates: groupDataKeys },
   })
 }

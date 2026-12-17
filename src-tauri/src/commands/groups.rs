@@ -2,7 +2,7 @@ use crate::{
     db::{
         Db, found,
         models::{Group, GroupMod},
-        schema::{group_mods, groups, profile_groups},
+        schema::{group_mods, groups, profile_groups, profile_mods},
     },
     dto::groups::GroupRequestDto,
     stores::mods::{link_groups, mod_ids, profile_game, prune_unprovided},
@@ -102,10 +102,29 @@ pub fn remove_group_profile(
     db: tauri::State<'_, Db>,
     group_id: uuid::Uuid,
     profile_id: uuid::Uuid,
+    keep_mods: bool,
 ) -> Result<(), AppError> {
+    let pid = profile_id.to_string();
+    let group = group_id.to_string();
     db.conn().immediate_transaction(|conn| {
         let gid = game_of(conn, group_id)?;
-        diesel::delete(profile_groups::table.find((profile_id.to_string(), group_id.to_string())))
+        // Kept mods become the profile's own, so the prune below leaves them in place.
+        if keep_mods {
+            diesel::update(
+                profile_mods::table
+                    .filter(profile_mods::profile_id.eq(&pid))
+                    .filter(
+                        profile_mods::mod_id.eq_any(
+                            group_mods::table
+                                .filter(group_mods::group_id.eq(&group))
+                                .select(group_mods::mod_id),
+                        ),
+                    ),
+            )
+            .set(profile_mods::added_by_user.eq(true))
+            .execute(conn)?;
+        }
+        diesel::delete(profile_groups::table.find((pid, group)))
             .execute(conn)?;
         prune_unprovided(conn, &gid)?;
         Ok(())

@@ -40,7 +40,7 @@ export const commands = {
 	deleteGroup: (groupId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_group", { groupId }, options),
 	setGroupMods: (groupId: string, mods: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_group_mods", { groupId, mods }, options),
 	addGroupProfile: (groupId: string, profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_group_profile", { groupId, profileId }, options),
-	removeGroupProfile: (groupId: string, profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_group_profile", { groupId, profileId }, options),
+	removeGroupProfile: (groupId: string, profileId: string, keepMods: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_group_profile", { groupId, profileId, keepMods }, options),
 };
 
 /** Events */

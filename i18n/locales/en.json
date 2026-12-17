@@ -349,6 +349,13 @@
       "title": "Save changes to “{name}”?",
       "description": "You have unsaved changes. Save them before switching, or discard them.",
       "submit": "Save and switch"
+    },
+    "unlinkGroup": {
+      "title": "Unlink “{group}” from {profile}?",
+      "description": "Choose what happens to the group’s mods that no other linked group provides.",
+      "descriptionCount": "Nothing else provides its mods, so they leave with it. You can keep them as part of the profile instead. | Nothing else provides its {count} mod, so it leaves with the group. You can keep it as part of the profile instead. | Nothing else provides its {count} mods, so they leave with the group. You can keep them as part of the profile instead.",
+      "keep": "Keep the mods",
+      "remove": "Remove the mods"
     }
   },
   "modErrors": {

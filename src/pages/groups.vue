@@ -141,6 +141,13 @@
     <dialog-rename-group v-model:open="renaming" :group-id="targetId" />
     <dialog-delete-group v-model:open="deleting" :group-id="targetId" />
     <dialog-add-mods v-model:open="addingMods" :group-id="targetId" />
+    <dialog-unlink-group
+      v-model:open="unlinking.open"
+      :group-name="selected?.name ?? ''"
+      :profile-name="unlinking.profile?.name ?? ''"
+      :loading="isBusy"
+      @confirm="confirmUnlink"
+    />
   </div>
 </template>
 
@@ -212,11 +219,32 @@ function removeMod(name: string) {
   return applyEdit(ids => setGroupMods({ ...ids, mods }), t('groups.errors.removeMod'))
 }
 
-/** Linking adds the group's mods to the profile; unlinking removes the ones only there because of it. */
+const unlinking = reactive({
+  open: false,
+  profile: null as Nullable<{ id: string, name: string }>,
+})
+
+/**
+ * Linking adds the group's mods to the profile. Unlinking asks first whether the mods only
+ * there because of the group leave with it or stay as the profile's own.
+ */
 function setLinked(profileId: string, on: boolean) {
-  return on
-    ? applyEdit(ids => addGroupProfile({ ...ids, profileId }), t('groups.errors.link'))
-    : applyEdit(ids => removeGroupProfile({ ...ids, profileId }), t('groups.errors.unlink'))
+  if (on)
+    return applyEdit(ids => addGroupProfile({ ...ids, profileId }), t('groups.errors.link'))
+  if (!selected.value?.mods.length)
+    return unlinkProfile(profileId, false)
+  unlinking.profile = currentGame.profiles.find(p => p.id === profileId) ?? null
+  unlinking.open = true
+}
+
+function unlinkProfile(profileId: string, keepMods: boolean) {
+  return applyEdit(ids => removeGroupProfile({ ...ids, profileId, keepMods }), t('groups.errors.unlink'))
+}
+
+async function confirmUnlink(keepMods: boolean) {
+  if (unlinking.profile)
+    await unlinkProfile(unlinking.profile.id, keepMods)
+  unlinking.open = false
 }
 
 const modSorting = ref<SortingState>([
