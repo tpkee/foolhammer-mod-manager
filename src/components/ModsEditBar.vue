@@ -2,6 +2,7 @@
   <transition name="float-panel">
     <div
       v-if="draft.isEditing"
+      data-floating-bar
       role="status"
       class="sticky bottom-4 z-30 mx-auto mt-4 w-[min(660px,100%)] box-border flex flex-wrap items-center gap-2 py-2.5 pr-2.5 pl-4 bg-menu border border-line-3 rounded-[14px] shadow-bar"
     >

@@ -1,5 +1,5 @@
 <template>
-  <ToastProvider :duration="2200" swipe-direction="up">
+  <ToastProvider :duration="2200" swipe-direction="right">
     <ToastRoot
       v-for="message in messages"
       :key="message.id"
@@ -9,7 +9,7 @@
       <ToastDescription>{{ message.text }}</ToastDescription>
     </ToastRoot>
 
-    <ToastViewport class="fixed top-5 left-1/2 -translate-x-1/2 z-[90] flex flex-col items-center gap-2 outline-none" />
+    <ToastViewport class="toast-viewport fixed bottom-5 right-5 z-[90] flex flex-col items-end gap-2 outline-none transition-[bottom] duration-200" />
   </ToastProvider>
 </template>
 
@@ -21,3 +21,10 @@ const emit = defineEmits<{
   dismiss: [id: number]
 }>()
 </script>
+
+<style>
+/* Clears the floating bar of the page (the Mods edit bar) while it shows */
+body:has([data-floating-bar]) .toast-viewport {
+  bottom: 88px;
+}
+</style>
