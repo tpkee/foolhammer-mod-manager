@@ -249,7 +249,7 @@
     "new": "New profile…",
     "duplicate": "Duplicate “{name}”",
     "copyFrom": "Copy mods from another profile…",
-    "setDefault": "Open this profile on start",
+    "setDefault": "Set as default",
     "delete": "Delete profile…",
     "meta": "{on} of {total} mods on · {order} order"
   },
