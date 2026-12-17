@@ -144,14 +144,15 @@ watch(() => currentGame.game, (current) => {
 }, { immediate: true })
 
 async function browse<T extends object>(form: Ref<T> | T, field: keyof T, save: () => Promise<void>) {
+  const target = (isRef(form)
+    ? form.value
+    : form) as Record<keyof T, string>
   try {
-    const selected = await openDialog({ multiple: false, directory: true })
+    // Starts in the folder already set, when there is one
+    const selected = await openDialog({ multiple: false, directory: true, defaultPath: target[field] || undefined })
     if (!selected)
       return
-    const target = isRef(form)
-      ? form.value
-      : form
-    ;(target as Record<keyof T, string>)[field] = selected
+    target[field] = selected
     if (field === 'gamePath' && !game.value.modsPath)
       game.value.modsPath = selected
     await save()

@@ -317,7 +317,8 @@ function selectGame(gameId: string) {
 /** `form` is the unwrapped (reactive) form object, as templates pass it. */
 async function browse<T extends Record<string, string>>(form: T, field: keyof T) {
   try {
-    const selected = await openDialog({ multiple: false, directory: true })
+    // Starts in the folder already set, when there is one
+    const selected = await openDialog({ multiple: false, directory: true, defaultPath: form[field] || undefined })
     if (selected)
       form[field] = selected as T[keyof T]
   }
