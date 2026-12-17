@@ -14,8 +14,8 @@
         variant="secondary"
         icon
         :disabled="!draft.canUndo"
-        :aria-label="$t('editBar.undoLabel')"
-        :title="$t('editBar.undoTitle')"
+        :aria-label="$t('editBar.undoLabel', { shortcut: formatShortcut('z') })"
+        :title="$t('editBar.undoTitle', { shortcut: formatShortcut('z') })"
         @click="draft.undo()"
       >
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></svg>
@@ -24,8 +24,8 @@
         variant="secondary"
         icon
         :disabled="!draft.canRedo"
-        :aria-label="$t('editBar.redoLabel')"
-        :title="$t('editBar.redoTitle')"
+        :aria-label="$t('editBar.redoLabel', { shortcut: formatShortcut('z', { mod: true, shift: true }) })"
+        :title="$t('editBar.redoTitle', { shortcut: formatShortcut('z', { mod: true, shift: true }) })"
         @click="draft.redo()"
       >
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5" /><path d="M20 9H9a5 5 0 0 0 0 10h3" /></svg>
@@ -35,7 +35,7 @@
       </app-button>
       <app-button class="!rounded-lg !py-2 !pl-4 !pr-3" :loading="draft.isSaving" @click="draft.save().catch(() => {})">
         {{ $t('editBar.save') }}
-        <kbd class="font-mono text-[11px] font-medium px-[5px] py-px rounded bg-white/18">Ctrl S</kbd>
+        <kbd class="font-mono text-[11px] font-medium px-[5px] py-px rounded bg-white/18">{{ formatShortcut('s') }}</kbd>
       </app-button>
     </div>
   </transition>

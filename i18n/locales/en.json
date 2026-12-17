@@ -216,10 +216,10 @@
   "editBar": {
     "unsaved": "No unsaved changes | {count} unsaved change | {count} unsaved changes",
     "notApplied": "not applied until you save",
-    "undoLabel": "Undo (Ctrl+Z)",
-    "undoTitle": "Undo · Ctrl+Z",
-    "redoLabel": "Redo (Ctrl+Shift+Z)",
-    "redoTitle": "Redo · Ctrl+Shift+Z",
+    "undoLabel": "Undo ({shortcut})",
+    "undoTitle": "Undo · {shortcut}",
+    "redoLabel": "Redo ({shortcut})",
+    "redoTitle": "Redo · {shortcut}",
     "discard": "Discard",
     "save": "Save changes"
   },
