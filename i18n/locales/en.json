@@ -31,7 +31,6 @@
     "unlinkGroup": "Unlink {name}",
     "noLinkedGroups": "None yet.",
     "linkGroup": "+ Link a group",
-    "columnFilters": "{count} column filter | {count} column filters",
     "customLoadOrder": "Custom load order",
     "empty": {
       "noProfileTitle": "No profile yet",
@@ -419,7 +418,7 @@
       },
       "issues": {
         "title": "Problems, with fixes",
-        "body": "A red triangle next to a mod means a missing dependency, wrong load order or missing file. Hover it to see which pack. Filter the list to show only mods with problems."
+        "body": "A red triangle next to a mod means a missing dependency, wrong load order or missing file. Hover it to see which pack. The filter next to Name shows only mods with problems."
       },
       "groups": {
         "title": "Groups",

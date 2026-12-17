@@ -60,14 +60,6 @@
 
       <!-- Controls -->
       <div class="flex flex-wrap items-center gap-2.5 mt-3">
-        <button
-          v-if="table?.hasFilters"
-          type="button"
-          class="px-3 py-[7px] border border-field rounded-full text-[13px] text-fg-2 hover:bg-hover"
-          @click="table?.clearFilters()"
-        >
-          {{ $t('mods.columnFilters', filterCount) }} · {{ $t('common.clear') }}
-        </button>
         <app-switch
           data-tour="order"
           :model-value="!draft.isAuto"

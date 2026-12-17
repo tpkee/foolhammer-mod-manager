@@ -505,7 +505,7 @@ function onDragEnd(event: DragEndEvent) {
   draft.setOrder(arrayMove(names, source.initialIndex, source.index))
 }
 
-defineExpose({ clearFilters, hasFilters, canReorder })
+defineExpose({ canReorder })
 </script>
 
 <style>
