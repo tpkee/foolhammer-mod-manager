@@ -63,28 +63,28 @@ export const useDraftStore = defineStore('draftStore', () => {
 
     const base = baseline.value
     const draft = working.value
-    const before = new Map(base.mods.map((mod, i) => [
-      mod.name,
-      { enabled: mod.enabled, index: i },
-    ]))
-    const keepsOrder = draft.manualMode && base.manualMode
-    let count = 0
-
-    draft.mods.forEach((mod, i) => {
-      const old = before.get(mod.name)
-      if (!old)
-        count++
-      else if (old.enabled !== mod.enabled)
-        count++
-      else if (keepsOrder && old.index !== i)
-        count++
-    })
+    const linked = draft.groups.filter(g => !base.groups.includes(g))
+    const unlinked = base.groups.filter(g => !draft.groups.includes(g))
+    const before = new Map(base.mods.map(mod => [mod.name, mod]))
     const now = new Set(draft.mods.map(mod => mod.name))
-    count += base.mods.filter(mod => !now.has(mod.name)).length
+
+    // Each (un)linked group is one change, the mods it brought or took away included
+    let count = linked.length + unlinked.length
+    for (const mod of draft.mods) {
+      const old = before.get(mod.name)
+      if (!old) {
+        if (!byGroup(mod, linked))
+          count++
+      }
+      else if (old.enabled !== mod.enabled) {
+        count++
+      }
+    }
+    count += base.mods.filter(mod => !now.has(mod.name) && !byGroup(mod, unlinked)).length
     if (base.manualMode !== draft.manualMode)
       count++
-    if ([...base.groups].sort().join() !== [...draft.groups].sort().join())
-      count++
+    if (draft.manualMode)
+      count += movedCount(loadOrder(base), draft.mods)
 
     return Math.max(count, 1)
   })
@@ -423,6 +423,47 @@ function fromProfile(profile: Nullable<Profile>): ProfileDraft {
 /** The order the game uses on its own: by file name. */
 export function autoOrder<T extends { name: string }>(mods: T[]): T[] {
   return mods.toSorted((a, b) => compareModNames(a.name, b.name))
+}
+
+/** Mods in the order the game loads them. */
+function loadOrder(draft: ProfileDraft): Mod[] {
+  return draft.manualMode
+    ? draft.mods
+    : autoOrder(draft.mods)
+}
+
+/** Whether a group-provided mod came or went with one of `groups`. */
+function byGroup(mod: Mod, groups: string[]): boolean {
+  return !mod.addedByUser && !!mod.groups?.some(g => groups.includes(g))
+}
+
+/**
+ * How many mods were moved to go from `before` to `after`: those outside the longest run
+ * kept in the same relative order, so one drag is one move however many rows it shifts.
+ */
+function movedCount(before: Mod[], after: Mod[]): number {
+  const index = new Map(before.map((mod, i) => [mod.name, i]))
+  const sequence = after.flatMap((mod) => {
+    const i = index.get(mod.name)
+    return i === undefined
+      ? []
+      : [i]
+  })
+  // Longest increasing subsequence, patience sorting
+  const tails: number[] = []
+  for (const value of sequence) {
+    let lo = 0
+    let hi = tails.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (tails[mid]! < value)
+        lo = mid + 1
+      else
+        hi = mid
+    }
+    tails[lo] = value
+  }
+  return sequence.length - tails.length
 }
 
 /** What counts as a change: membership, on/off, custom order, mode and linked groups. */
