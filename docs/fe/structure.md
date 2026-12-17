@@ -21,7 +21,7 @@ src/
   composables/            # shared stateful logic
     <area>/               # stateful logic of one area
   stores/                 # client state shared across routes
-  utils/                  # pure functions, no reactivity, no I/O
+  utils/                  # helpers: no reactivity, no I/O; may read app-wide services like i18n
     mappers/              # DTO ↔ model mappers, one file per resource
   types/                  # models (one file per resource) and global type helpers
   assets/                 # CSS, fonts and images processed by Vite
@@ -70,7 +70,7 @@ public/                   # files served unchanged
 | Stateful logic reused within one area | `composables/<area>/use<Name>.ts` |
 | Stateful logic reused across areas | `composables/use<Name>.ts` |
 | Client state shared across routes | `stores/<name>.ts` |
-| A pure helper | `utils/<topic>.ts` |
+| A helper | `utils/<topic>.ts` |
 | A type used by one module | That module |
 | A global type helper | `types/<Name>.d.ts` |
 | A translation | `i18n/locales/<locale>.json` |
