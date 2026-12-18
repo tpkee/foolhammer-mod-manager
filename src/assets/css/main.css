@@ -63,6 +63,12 @@
   --color-danger-line: #4a2525;
   --color-danger-solid: #b91c1c;
   --color-danger-bg: #2a1414;
+  --color-warn: #fbbf24;
+  --color-warn-fg: #fcd34d;
+  --color-warn-pale: #fde68a;
+  --color-warn-bg: #2a2110;
+  --color-warn-soft: #1a150a;
+  --color-warn-line: #5b4515;
 
   /* Game chip */
   --color-game-bg: #3b1f14;

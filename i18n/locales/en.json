@@ -20,7 +20,13 @@
     "name": "Name",
     "optional": "(optional)",
     "actions": "Actions",
-    "noResults": "No results"
+    "noResults": "No results",
+    "import": "Import",
+    "export": "Export",
+    "copy": "Copy",
+    "copied": "Copied",
+    "back": "Back",
+    "continue": "Continue"
   },
   "mods": {
     "title": "Mods",
@@ -355,6 +361,93 @@
       "descriptionCount": "Nothing else provides its mods, so they leave with it. You can keep them as part of the profile instead. | Nothing else provides its {count} mod, so it leaves with the group. You can keep it as part of the profile instead. | Nothing else provides its {count} mods, so they leave with the group. You can keep them as part of the profile instead.",
       "keep": "Keep the mods",
       "remove": "Remove the mods"
+    },
+    "export": {
+      "titleProfile": "Export “{name}”",
+      "titleGroup": "Export group “{name}”",
+      "include": "Include",
+      "options": {
+        "order": "Load order",
+        "orderHint": "Keeps your custom order. Off = recipient gets automatic order.",
+        "disabled": "Mods that are turned off",
+        "disabledHint": "No mods are off. | {count} mod. Imported as off. | {count} mods. Imported as off.",
+        "groups": "Linked groups",
+        "groupsNone": "No linked groups.",
+        "names": "Display names",
+        "namesHint": "Your renamed titles instead of file names.",
+        "packs": "Local .pack files",
+        "packsHint": "None here. | {count} file not on the Workshop. Saves a .zip instead of .json. | {count} files not on the Workshop. Saves a .zip instead of .json."
+      },
+      "packsNotice": "Bundles {packs} into a .zip. Only share packs you made or have permission to share. Workshop mods are never bundled: recipients subscribe to them.",
+      "and": " and ",
+      "preview": "Preview",
+      "copyLabel": "Copy the file contents",
+      "loading": "Building the file…",
+      "previewError": "Couldn’t build the file.",
+      "submit": "Save file…",
+      "fileType": "Foolhammer {type}",
+      "saved": "Saved {file}",
+      "error": "Couldn’t save the file",
+      "saveFirstError": "Save your changes before exporting this profile"
+    },
+    "import": {
+      "title": "Import",
+      "titleProfile": "Import profile",
+      "titleGroup": "Import group",
+      "steps": {
+        "source": "Source",
+        "review": "Review"
+      },
+      "paste": "Paste a profile or group",
+      "pasteLabel": "Profile or group JSON",
+      "pastePlaceholder": "Paste the contents of an exported profile or group file here",
+      "clearLabel": "Clear pasted text",
+      "or": "OR",
+      "dropTitle": "Open a profile or group file",
+      "dropHint": "Click to browse, or drag it here",
+      "dropLoaded": "Loaded. Choose again to replace it.",
+      "dropHere": "Drop the file to load it",
+      "accepts": "Accepts {json} or {zip}",
+      "fileType": "Foolhammer profile or group",
+      "reading": "Reading…",
+      "readError": "Couldn’t read this profile or group.",
+      "profileName": "New profile name",
+      "groupName": "Group name",
+      "summary": {
+        "installed": "installed",
+        "bundled": "in the .zip",
+        "missing": "missing",
+        "groups": "group | groups"
+      },
+      "columns": {
+        "mod": "Mod",
+        "groups": "Groups",
+        "status": "Status"
+      },
+      "status": {
+        "installed": "Installed",
+        "bundled": "Bundled",
+        "notSubscribed": "Not subscribed",
+        "localMissing": "Local pack missing"
+      },
+      "bundledHint": "Installed from the .zip when you import",
+      "conflict": {
+        "label": "A group with this name exists",
+        "exists": "You already have “{name}”.",
+        "merge": "Add the new mods to it",
+        "rename": "Import as “{name}”"
+      },
+      "linkProfiles": "Link to profiles",
+      "keepMissingProfile": "Keep missing mods in the profile",
+      "keepMissingGroup": "Keep missing mods in the group",
+      "keepMissingHint": "They show with a red triangle until you subscribe or add the pack. Off = leave them out.",
+      "submitProfile": "Create profile",
+      "submitGroup": "Create group",
+      "submitMerge": "Add to group",
+      "profileImported": "Profile “{name}” imported",
+      "groupImported": "Group “{name}” imported",
+      "groupMerged": "Added to “{name}”",
+      "error": "Couldn’t import"
     }
   },
   "modErrors": {
