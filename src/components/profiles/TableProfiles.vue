@@ -106,6 +106,7 @@
     <dialog-rename-profile v-model:open="renaming" :profile-id="targetId" />
     <dialog-merge-profile v-model:open="merging" />
     <dialog-delete-profile v-model:open="deleting" :profile-id="targetId" />
+    <dialog-export v-model:open="exporting" :target="targetId ? { type: 'profile', id: targetId } : null" />
     <dialog-switch-profile v-model:target="pendingSwitch" />
   </div>
 </template>
@@ -135,11 +136,12 @@ const currentGame = useCurrentGameStore()
 const draft = useDraftStore()
 const { pendingSwitch, switchTo, activate, duplicate, setDefault } = useProfileActions()
 
-// Dialogs; rename and delete act on `targetId`
+// Dialogs; rename, export and delete act on `targetId`
 const targetId = ref('')
 const renaming = ref(false)
 const merging = ref(false)
 const deleting = ref(false)
+const exporting = ref(false)
 
 const { toast } = useToastStore()
 
@@ -223,6 +225,13 @@ function menuFor(row: ProfileRow): AppOption[] {
       label: t('profiles.menu.duplicate'),
       // Async callbacks keep the menu open with a spinner until they finish
       callback: () => attempt(() => duplicate(row.id), t('profiles.errors.duplicate')),
+    },
+    {
+      label: t('profiles.menu.export'),
+      callback: () => {
+        targetId.value = row.id
+        exporting.value = true
+      },
     },
     {
       label: t('profiles.menu.copyFrom'),

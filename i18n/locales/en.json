@@ -122,7 +122,8 @@
       "makeActive": "Make active",
       "duplicate": "Duplicate",
       "copyFrom": "Copy mods from…",
-      "setDefault": "Set as default"
+      "setDefault": "Set as default",
+      "export": "Export…"
     },
     "errors": {
       "duplicate": "Couldn’t duplicate the profile",
@@ -257,7 +258,9 @@
     "copyFrom": "Copy mods from another profile…",
     "setDefault": "Set as default",
     "delete": "Delete profile…",
-    "meta": "{on} of {total} mods on · {order} order"
+    "meta": "{on} of {total} mods on · {order} order",
+    "import": "Import profile…",
+    "export": "Export “{name}”…"
   },
   "modItem": {
     "dragLabel": "Drag to reorder {name}",
