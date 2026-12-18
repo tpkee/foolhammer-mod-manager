@@ -101,6 +101,7 @@ const emit = defineEmits<{
   create: []
   rename: [groupId: string]
   addMods: [groupId: string]
+  export: [groupId: string]
   delete: [groupId: string]
 }>()
 
@@ -154,6 +155,10 @@ function menuFor(row: GroupRow): AppOption[] {
     {
       label: t('groups.menu.addMods'),
       callback: () => emit('addMods', row.id),
+    },
+    {
+      label: t('groups.menu.export'),
+      callback: () => emit('export', row.id),
     },
     { separator: true, label: '' },
     {

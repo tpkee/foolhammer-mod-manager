@@ -21,6 +21,9 @@
         <h1 class="m-0 flex-1 text-[22px] font-semibold tracking-[-0.01em] break-words">
           {{ selected.name }}
         </h1>
+        <app-button variant="secondary" @click="targetId = selected.id; exporting = true">
+          {{ $t('common.export') }}
+        </app-button>
         <app-button variant="secondary" @click="targetId = selected.id; renaming = true">
           {{ $t('common.rename') }}
         </app-button>
@@ -123,21 +126,30 @@
             {{ $t('groups.subtitle') }}
           </p>
         </div>
-        <app-button @click="creating = true">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          {{ $t('groups.new') }}
-        </app-button>
+        <div class="flex gap-2">
+          <app-button variant="secondary" class="font-medium" @click="importing = true">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></svg>
+            {{ $t('common.import') }}
+          </app-button>
+          <app-button @click="creating = true">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            {{ $t('groups.new') }}
+          </app-button>
+        </div>
       </div>
 
       <table-groups
         @create="creating = true"
         @rename="id => openDialog(id, 'renaming')"
         @add-mods="id => openDialog(id, 'addingMods')"
+        @export="id => openDialog(id, 'exporting')"
         @delete="id => openDialog(id, 'deleting')"
       />
     </div>
 
     <dialog-new-group v-model:open="creating" />
+    <dialog-import v-model:open="importing" />
+    <dialog-export v-model:open="exporting" :target="targetId ? { type: 'group', id: targetId } : null" />
     <dialog-rename-group v-model:open="renaming" :group-id="targetId" />
     <dialog-delete-group v-model:open="deleting" :group-id="targetId" />
     <dialog-add-mods v-model:open="addingMods" :group-id="targetId" />
@@ -173,8 +185,15 @@ const creating = ref(false)
 const renaming = ref(false)
 const deleting = ref(false)
 const addingMods = ref(false)
+const exporting = ref(false)
+const importing = ref(false)
 
-const dialogs = { renaming, deleting, addingMods }
+const dialogs = {
+  renaming,
+  deleting,
+  addingMods,
+  exporting,
+}
 
 function openDialog(groupId: string, dialog: keyof typeof dialogs) {
   targetId.value = groupId

@@ -160,7 +160,8 @@
     },
     "menu": {
       "open": "Open",
-      "addMods": "Add mods…"
+      "addMods": "Add mods…",
+      "export": "Export…"
     },
     "errors": {
       "removeMod": "Couldn’t remove the mod",
