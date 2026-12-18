@@ -28,7 +28,6 @@ rpfm_lib = "5.3.3"
 chrono = "0.4.46"
 tauri-plugin-dialog = "2.9.0"
 ureq = { version = "3.6.0", features = ["json"] }
-tar = "0.4.46"
 sysinfo = { version = "0.40.5", features = []   }
 uuid = { version = "1.29.3", features = ["v4"] }
 tauri-plugin-log = "2.10.2"
@@ -40,6 +39,10 @@ libsqlite3-sys = { version = "0.40.0", features = ["bundled"] }
 specta-typescript = "=0.0.16"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 specta = { version = "=2.0.0-rc.29", features = ["derive", "uuid1"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tar = "0.4.46"
 
 [dev-dependencies]
 tauri = { version = "2.13.0", features = ["test"] }
