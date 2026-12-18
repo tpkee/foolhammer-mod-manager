@@ -49,6 +49,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::groups::set_group_mods,
             commands::groups::add_group_profile,
             commands::groups::remove_group_profile,
+            commands::share::export::preview_export,
+            commands::share::export::save_export,
+            commands::share::import::read_import,
+            commands::share::import::import_profile,
+            commands::share::import::import_group,
         ])
         .events(tauri_specta::collect_events![
             events::UpdateUserSettings,

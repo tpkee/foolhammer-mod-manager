@@ -571,3 +571,5 @@ fn a_new_group_links_the_given_profiles() {
     assert_eq!(group, G_MAPS);
     assert_eq!(game(&app).profiles[0].groups, [G_UNITS, G_MAPS]);
 }
+
+mod sharing;
