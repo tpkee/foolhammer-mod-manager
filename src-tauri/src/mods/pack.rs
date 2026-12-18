@@ -66,6 +66,19 @@ impl ModPack {
         })
     }
 
+    /// The numeric folder a Workshop pack sits in.
+    pub fn workshop_id(&self) -> Option<String> {
+        if !self.from_steam_workshop {
+            return None;
+        }
+        self.path
+            .parent()
+            .and_then(|dir| dir.file_name())
+            .and_then(|dir| dir.to_str())
+            .filter(|dir| !dir.is_empty() && dir.bytes().all(|b| b.is_ascii_digit()))
+            .map(str::to_owned)
+    }
+
     fn cached_dependencies(
         game_id: SupportedGames,
         path: &PathBuf,

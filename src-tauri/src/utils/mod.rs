@@ -9,6 +9,7 @@ pub mod steam_client;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, specta::Type)]
 pub enum ErrorCode {
+    InvalidInput = 400,
     NotFound = 404,
     InternalError = 500,
     Conflict = 409,
@@ -42,6 +43,10 @@ impl AppError {
         Self::new(ErrorCode::Conflict, message)
     }
 
+    pub fn invalid(message: impl Into<String>) -> Self {
+        Self::new(ErrorCode::InvalidInput, message)
+    }
+
     pub fn internal(message: impl Into<String>) -> Self {
         Self::new(ErrorCode::InternalError, message)
     }
@@ -50,6 +55,7 @@ impl AppError {
 impl From<ErrorCode> for AppError {
     fn from(code: ErrorCode) -> Self {
         let message = match code {
+            ErrorCode::InvalidInput => "Invalid input",
             ErrorCode::NotFound => "Not found",
             ErrorCode::Conflict => "Conflict",
             ErrorCode::InternalError => "Internal error",

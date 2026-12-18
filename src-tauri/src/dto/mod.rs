@@ -5,3 +5,4 @@ pub mod packs;
 pub mod profiles;
 pub mod saves;
 pub mod settings;
+pub mod share;

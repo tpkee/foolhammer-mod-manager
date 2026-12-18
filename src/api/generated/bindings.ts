@@ -41,6 +41,11 @@ export const commands = {
 	setGroupMods: (groupId: string, mods: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("set_group_mods", { groupId, mods }, options),
 	addGroupProfile: (groupId: string, profileId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_group_profile", { groupId, profileId }, options),
 	removeGroupProfile: (groupId: string, profileId: string, keepMods: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_group_profile", { groupId, profileId, keepMods }, options),
+	previewExport: (target: ExportTarget, options: ExportOptions, _options?: InvokeOptions) => __TAURI_INVOKE<ExportPreviewDto>("preview_export", { target, options }, _options),
+	saveExport: (target: ExportTarget, options: ExportOptions, path: string, _options?: InvokeOptions) => __TAURI_INVOKE<null>("save_export", { target, options, path }, _options),
+	readImport: (gameId: SupportedGames, source: ImportSource, options?: InvokeOptions) => __TAURI_INVOKE<ImportPreviewDto>("read_import", { gameId, source }, options),
+	importProfile: (gameId: SupportedGames, payload: ProfileImportDto, options?: InvokeOptions) => __TAURI_INVOKE<ProfileResponseDto>("import_profile", { gameId, payload }, options),
+	importGroup: (gameId: SupportedGames, payload: GroupImportDto, options?: InvokeOptions) => __TAURI_INVOKE<string>("import_group", { gameId, payload }, options),
 };
 
 /** Events */
@@ -96,7 +101,25 @@ export type AppError = {
 	message: string,
 };
 
-export type ErrorCode = "NotFound" | "InternalError" | "Conflict";
+export type ErrorCode = "InvalidInput" | "NotFound" | "InternalError" | "Conflict";
+
+/**  Groups only use `names` and `packs`. */
+export type ExportOptions = {
+	order: boolean,
+	disabled: boolean,
+	groups: boolean,
+	names: boolean,
+	packs: boolean,
+};
+
+export type ExportPreviewDto = {
+	fileName: string,
+	contents: string,
+	/**  Listed even when `packs` is off. */
+	localPacks: string[],
+};
+
+export type ExportTarget = { type: "profile"; id: string } | { type: "group"; id: string };
 
 /**
  *  Files of a game changed on disk (or were looked up): the frontend reloads what the
@@ -132,6 +155,16 @@ export type GameResponseDto = {
 
 export type GameStatus = "idle" | "starting" | "running";
 
+export type GroupConflict = "merge" | "rename";
+
+export type GroupImportDto = {
+	source: ImportSource,
+	name: string,
+	onConflict: GroupConflict,
+	keepMissing: boolean,
+	profiles?: string[],
+};
+
 export type GroupRequestDto = {
 	id?: string | null,
 	name: string,
@@ -145,6 +178,44 @@ export type GroupResponseDto = {
 	name: string,
 	mods: string[],
 };
+
+export type ImportGroupDto = {
+	name: string,
+	mods: string[],
+	/**  Case-insensitive. */
+	exists: boolean,
+};
+
+export type ImportModDto = {
+	/**  The installed pack's name when one matches by Workshop id. */
+	name: string,
+	pack: string,
+	displayName?: string | null,
+	workshopId?: string | null,
+	enabled: boolean,
+	order?: number | null,
+	groups: string[],
+	status: ImportModStatus,
+};
+
+export type ImportModStatus = "installed" | 
+/**  In the `.zip`; importing installs it. */
+"bundled" | "notSubscribed" | "localMissing";
+
+export type ImportPreviewDto = {
+	type: ShareType,
+	name: string,
+	/**  Case-insensitive. */
+	nameTaken: boolean,
+	altName: string,
+	/**  Profiles only. */
+	customOrder: boolean,
+	contents: string,
+	mods: ImportModDto[],
+	groups: ImportGroupDto[],
+};
+
+export type ImportSource = ({ text: string }) & { path?: never } | ({ path: string }) & { text?: never };
 
 export type ModRequestDto = {
 	name: string,
@@ -175,6 +246,12 @@ export type PackResponseDto = {
 	lastUpdated?: string | null,
 	fromSteamWorkshop: boolean,
 	dependencies: ([boolean, string])[],
+};
+
+export type ProfileImportDto = {
+	source: ImportSource,
+	name: string,
+	keepMissing: boolean,
 };
 
 export type ProfileRequestDto = {
@@ -217,6 +294,8 @@ export type SaveResponseDto = {
 	lastUpdated?: string | null,
 	lastAccessed?: string | null,
 };
+
+export type ShareType = "profile" | "group";
 
 /**
  *  This type is used throughout the application as the canonical representation

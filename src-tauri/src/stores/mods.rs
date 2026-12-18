@@ -1,8 +1,9 @@
 use crate::{
     db::{
         models,
-        schema::{groups, mods, profile_groups, profile_mods, profiles},
+        schema::{group_mods, groups, mods, profile_groups, profile_mods, profiles},
     },
+    dto::mods::ModRequestDto,
     utils::AppError,
 };
 use diesel::{prelude::*, upsert::excluded};
@@ -128,5 +129,71 @@ pub fn link_groups(
     diesel::insert_or_ignore_into(profile_groups::table)
         .values(&links)
         .execute(conn)?;
+    Ok(())
+}
+
+pub fn add_group_members(
+    conn: &mut SqliteConnection,
+    game_id: &str,
+    group_id: &str,
+    names: &[String],
+) -> Result<(), AppError> {
+    let ids = mod_ids(conn, game_id, names)?;
+    let rows: Vec<models::GroupMod> = names
+        .iter()
+        .map(|name| models::GroupMod {
+            group_id: group_id.to_owned(),
+            mod_id: ids[name],
+        })
+        .collect();
+    diesel::insert_or_ignore_into(group_mods::table)
+        .values(&rows)
+        .execute(conn)?;
+    Ok(())
+}
+
+/// Replaces the profile's rows. A mod no linked group provides counts as added by the user.
+pub fn write_profile_mods(
+    conn: &mut SqliteConnection,
+    game_id: &str,
+    profile_id: &str,
+    mods: Vec<ModRequestDto>,
+) -> Result<(), AppError> {
+    let mut seen = HashSet::new();
+    let mods: Vec<ModRequestDto> = mods
+        .into_iter()
+        .filter(|m| seen.insert(m.name.clone()))
+        .collect();
+    let names: Vec<String> = mods.iter().map(|m| m.name.clone()).collect();
+    let ids: Vec<i32> = mod_ids(conn, game_id, &names)?.into_values().collect();
+
+    diesel::delete(
+        profile_mods::table
+            .filter(profile_mods::profile_id.eq(profile_id))
+            .filter(profile_mods::mod_id.ne_all(&ids)),
+    )
+    .execute(conn)?;
+
+    let provided: HashSet<String> = profile_groups::table
+        .inner_join(group_mods::table.on(group_mods::group_id.eq(profile_groups::group_id)))
+        .inner_join(mods::table.on(mods::id.eq(group_mods::mod_id)))
+        .filter(profile_groups::profile_id.eq(profile_id))
+        .select(mods::name)
+        .load(conn)?
+        .into_iter()
+        .collect();
+    let states: Vec<ModState> = (1..)
+        .zip(mods)
+        .map(|(position, m)| ModState {
+            added_by_user: !provided.contains(&m.name),
+            load_order: m
+                .order
+                .filter(|o| *o > 0)
+                .map_or(position, |o| i32::try_from(o).unwrap_or(i32::MAX)),
+            enabled: m.enabled,
+            name: m.name,
+        })
+        .collect();
+    upsert_profile_mods(conn, game_id, profile_id, &states)?;
     Ok(())
 }

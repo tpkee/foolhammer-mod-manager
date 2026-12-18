@@ -47,6 +47,12 @@
         <DropdownMenuItem :class="itemClass" @select="creating = true">
           {{ $t('profileSwitcher.new') }}
         </DropdownMenuItem>
+        <DropdownMenuItem :class="itemClass" @select="importing = true">
+          {{ $t('profileSwitcher.import') }}
+        </DropdownMenuItem>
+        <DropdownMenuItem :class="itemClass" @select="exporting = true">
+          {{ $t('profileSwitcher.export', { name: current.name }) }}
+        </DropdownMenuItem>
         <DropdownMenuItem :class="itemClass" @select="duplicate()">
           {{ $t('profileSwitcher.duplicate', { name: current.name }) }}
         </DropdownMenuItem>
@@ -68,10 +74,12 @@
   </DropdownMenuRoot>
 
   <dialog-new-profile v-model:open="creating" />
+  <dialog-import v-model:open="importing" />
   <template v-if="current">
     <dialog-rename-profile v-model:open="renaming" :profile-id="current.id" />
     <dialog-merge-profile v-model:open="merging" />
     <dialog-delete-profile v-model:open="deleting" :profile-id="current.id" />
+    <dialog-export v-model:open="exporting" :target="{ type: 'profile', id: current.id }" />
   </template>
   <dialog-switch-profile v-model:target="pendingSwitch" />
 </template>
@@ -88,6 +96,8 @@ const creating = ref(false)
 const renaming = ref(false)
 const merging = ref(false)
 const deleting = ref(false)
+const importing = ref(false)
+const exporting = ref(false)
 
 const itemClass = 'px-2.5 py-2 rounded-lg outline-none cursor-pointer data-highlighted:bg-hover data-disabled:opacity-45 data-disabled:cursor-not-allowed'
 
@@ -119,7 +129,7 @@ function profileMeta(profile: ProfileSummary) {
 
 // Don't pull focus back to the trigger if an item just opened a dialog
 function onCloseAutoFocus(event: Event) {
-  if (creating.value || renaming.value || merging.value || deleting.value)
+  if (creating.value || renaming.value || merging.value || deleting.value || importing.value || exporting.value)
     event.preventDefault()
 }
 </script>
