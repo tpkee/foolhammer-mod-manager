@@ -2,24 +2,18 @@ use crate::{
     db::{
         Db, found,
         models::Profile,
-        schema::{group_mods, mods, profile_groups, profile_mods, profiles},
+        schema::{mods, profile_groups, profile_mods, profiles},
     },
-    dto::{
-        mods::ModRequestDto,
-        profiles::{ProfileRequestDto, ProfileResponseDto, ProfileSaveDto},
-    },
+    dto::profiles::{ProfileRequestDto, ProfileResponseDto, ProfileSaveDto},
     mods::installed::InstalledPacks,
     stores::{
         games::load_profile,
-        mods::{
-            ModState, link_groups, mod_ids, profile_game, prune_unprovided, upsert_profile_mods,
-        },
+        mods::{link_groups, mod_ids, profile_game, prune_unprovided, write_profile_mods},
     },
     supported_games::SupportedGames,
     utils::AppError,
 };
 use diesel::{prelude::*, sql_types::Text};
-use std::collections::HashSet;
 
 #[tauri::command(async)]
 pub fn get_profile(
@@ -66,7 +60,7 @@ pub fn create_profile(
             Some(source) => copy_profile(conn, &source, &pid)?,
             None => {
                 link_groups(conn, &gid, &pid, &payload.groups)?;
-                write_mods(conn, &gid, &pid, payload.mods)?;
+                write_profile_mods(conn, &gid, &pid, payload.mods)?;
             }
         }
         if payload.default == Some(true) {
@@ -97,7 +91,7 @@ pub fn save_profile(
                 .set(profiles::manual_mode.eq(manual))
                 .execute(conn)?;
         }
-        write_mods(conn, &gid, &pid, payload.mods)?;
+        write_profile_mods(conn, &gid, &pid, payload.mods)?;
         ProfileResponseDto::new(&load_profile(conn, &pid)?, &installed.get(&gid))
     })
 }
@@ -171,51 +165,6 @@ pub fn rename_mod(
 #[tauri::command(async)]
 pub fn delete_profile(db: tauri::State<'_, Db>, profile_id: uuid::Uuid) -> Result<(), AppError> {
     diesel::delete(profiles::table.find(profile_id.to_string())).execute(&mut *db.conn())?;
-    Ok(())
-}
-
-fn write_mods(
-    conn: &mut SqliteConnection,
-    game_id: &str,
-    profile_id: &str,
-    mods: Vec<ModRequestDto>,
-) -> Result<(), AppError> {
-    let mut seen = HashSet::new();
-    let mods: Vec<ModRequestDto> = mods
-        .into_iter()
-        .filter(|m| seen.insert(m.name.clone()))
-        .collect();
-    let names: Vec<String> = mods.iter().map(|m| m.name.clone()).collect();
-    let ids: Vec<i32> = mod_ids(conn, game_id, &names)?.into_values().collect();
-
-    diesel::delete(
-        profile_mods::table
-            .filter(profile_mods::profile_id.eq(profile_id))
-            .filter(profile_mods::mod_id.ne_all(&ids)),
-    )
-    .execute(conn)?;
-
-    let provided: HashSet<String> = profile_groups::table
-        .inner_join(group_mods::table.on(group_mods::group_id.eq(profile_groups::group_id)))
-        .inner_join(mods::table.on(mods::id.eq(group_mods::mod_id)))
-        .filter(profile_groups::profile_id.eq(profile_id))
-        .select(mods::name)
-        .load(conn)?
-        .into_iter()
-        .collect();
-    let states: Vec<ModState> = (1..)
-        .zip(mods)
-        .map(|(position, m)| ModState {
-            added_by_user: !provided.contains(&m.name),
-            load_order: m
-                .order
-                .filter(|o| *o > 0)
-                .map_or(position, |o| i32::try_from(o).unwrap_or(i32::MAX)),
-            enabled: m.enabled,
-            name: m.name,
-        })
-        .collect();
-    upsert_profile_mods(conn, game_id, profile_id, &states)?;
     Ok(())
 }
 

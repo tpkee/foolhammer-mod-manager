@@ -1,11 +1,11 @@
 use crate::{
     db::{
         Db, found,
-        models::{Group, GroupMod},
+        models::Group,
         schema::{group_mods, groups, profile_groups, profile_mods},
     },
     dto::groups::GroupRequestDto,
-    stores::mods::{link_groups, mod_ids, profile_game, prune_unprovided},
+    stores::mods::{add_group_members, link_groups, mod_ids, profile_game, prune_unprovided},
     utils::AppError,
 };
 use diesel::prelude::*;
@@ -25,7 +25,7 @@ pub fn create_group(
                 name: payload.name,
             })
             .execute(conn)?;
-        add_members(conn, &gid, &id.to_string(), &payload.mods)?;
+        add_group_members(conn, &gid, &id.to_string(), &payload.mods)?;
         for profile_id in &payload.profiles {
             let pid = profile_id.to_string();
             if profile_game(conn, &pid)? != gid {
@@ -78,7 +78,7 @@ pub fn set_group_mods(
                 .filter(group_mods::mod_id.ne_all(&ids)),
         )
         .execute(conn)?;
-        add_members(conn, &gid, &id, &mods)?;
+        add_group_members(conn, &gid, &id, &mods)?;
         prune_unprovided(conn, &gid)?;
         Ok(())
     })
@@ -124,8 +124,7 @@ pub fn remove_group_profile(
             .set(profile_mods::added_by_user.eq(true))
             .execute(conn)?;
         }
-        diesel::delete(profile_groups::table.find((pid, group)))
-            .execute(conn)?;
+        diesel::delete(profile_groups::table.find((pid, group))).execute(conn)?;
         prune_unprovided(conn, &gid)?;
         Ok(())
     })
@@ -136,24 +135,4 @@ fn game_of(conn: &mut SqliteConnection, group_id: uuid::Uuid) -> Result<String, 
         .find(group_id.to_string())
         .select(groups::game_id)
         .first(conn)?)
-}
-
-fn add_members(
-    conn: &mut SqliteConnection,
-    game_id: &str,
-    group_id: &str,
-    names: &[String],
-) -> Result<(), AppError> {
-    let ids = mod_ids(conn, game_id, names)?;
-    let rows: Vec<GroupMod> = names
-        .iter()
-        .map(|name| GroupMod {
-            group_id: group_id.to_owned(),
-            mod_id: ids[name],
-        })
-        .collect();
-    diesel::insert_or_ignore_into(group_mods::table)
-        .values(&rows)
-        .execute(conn)?;
-    Ok(())
 }
